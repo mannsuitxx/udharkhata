@@ -20,6 +20,7 @@ import { AuthPage } from './pages/AuthPage';
 import { CustomerDetailPage } from './pages/CustomerDetailPage';
 import { CustomersPage, type CustomerFilter } from './pages/CustomersPage';
 import { DashboardPage } from './pages/DashboardPage';
+import { DownloadPage } from './pages/DownloadPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { ShopSetupPage } from './pages/ShopSetupPage';
 import type { AppSyncState, Customer, ShopProfile, Transaction, TransactionType } from './types/ledger';
@@ -43,6 +44,9 @@ export function App() {
   const syncTimerRef = useRef<number | null>(null);
 
   const [activeTab, setActiveTab] = useState<NavTab>('customers');
+  const [routePath, setRoutePath] = useState<string>(() =>
+    typeof window !== 'undefined' ? window.location.pathname : '/'
+  );
   const [customerFilter, setCustomerFilter] = useState<CustomerFilter>('all');
   const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
 
@@ -97,6 +101,21 @@ export function App() {
       active = false;
       void handlePromise.then((h) => h.remove());
     };
+  }, []);
+
+  const navigateTo = useCallback((path: string) => {
+    if (typeof window !== 'undefined' && window.location.pathname !== path) {
+      window.history.pushState({}, '', path);
+    }
+    setRoutePath(path);
+  }, []);
+
+  useEffect(() => {
+    const onPopState = () => {
+      setRoutePath(window.location.pathname);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
   // Track online/offline
@@ -415,9 +434,24 @@ export function App() {
     );
   }
 
+  // Public /download route (accessible without logging in)
+  if (routePath === '/download' || routePath === '/download/') {
+    return (
+      <DownloadPage
+        onLanguageChange={handleLanguageChange}
+        onOpenWebApp={() => navigateTo('/')}
+      />
+    );
+  }
+
   // Gate 1: Authentication (Google Sign-In / Email Magic Link)
   if (!ownerId) {
-    return <AuthPage onLanguageChange={handleLanguageChange} />;
+    return (
+      <AuthPage
+        onLanguageChange={handleLanguageChange}
+        onOpenDownload={() => navigateTo('/download')}
+      />
+    );
   }
 
   // Gate 2: Local 4-digit PIN lock (never synced)
@@ -555,6 +589,7 @@ export function App() {
               scheduleSync();
               return res;
             }}
+            onOpenDownload={() => navigateTo('/download')}
             onSignOut={async () => {
               if (supabase) {
                 try {

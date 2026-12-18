@@ -199,6 +199,22 @@
     "testVoice": "Test voice",
     "noVoiceWarning": "No {{language}} voice found on this device. Install it in your phone's Text-to-speech settings."
   },
+  "download": {
+    "pageTitle": "Download App",
+    "heading": "Download Udhaar Khata Android App",
+    "subtitle": "Install the app on your Android phone. Updates automatically whenever new features arrive.",
+    "version": "Version 1.0.0 • ~5 MB • Android 8.0+",
+    "button": "Download Latest APK",
+    "autoUpdateNote": "Auto-updates enabled",
+    "stepsTitle": "How to install on Android",
+    "step1": "Tap \"Download Latest APK\" above.",
+    "step2": "Open the downloaded file (Udhaar-Khata.apk) and allow \"Install from this source\" if asked.",
+    "step3": "Open Udhaar Khata and sign in with Google to sync your shop.",
+    "webFallbackTitle": "Using iPhone or Desktop?",
+    "webFallbackDesc": "You can also open and install Udhaar Khata directly in your browser without downloading an APK.",
+    "openWebApp": "Open Web App",
+    "linkLabel": "Download Android App (.apk)"
+  },
   "pin": {
     "unlockTitle": "Enter 4-Digit PIN",
     "wrongPin": "Wrong PIN. Try again."

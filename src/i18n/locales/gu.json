@@ -199,6 +199,22 @@
     "testVoice": "અવાજ તપાસો",
     "noVoiceWarning": "આ ફોનમાં {{language}} અવાજ મળ્યો નથી. તમારા ફોનના Text-to-speech સેટિંગ્સમાંથી ઇન્સ્ટોલ કરો."
   },
+  "download": {
+    "pageTitle": "એપ ડાઉનલોડ",
+    "heading": "ઉધાર ખાતા Android એપ ડાઉનલોડ કરો",
+    "subtitle": "તમારા Android ફોનમાં એપ ઇન્સ્ટોલ કરો. નવી સુવિધાઓ આવે ત્યારે એપ આપમેળે અપડેટ થાય છે.",
+    "version": "વર્ઝન 1.0.0 • ~5 MB • Android 8.0+",
+    "button": "નવી APK ડાઉનલોડ કરો",
+    "autoUpdateNote": "ઓટો-અપડેટ ચાલુ છે",
+    "stepsTitle": "Android ફોનમાં કેવી રીતે ઇન્સ્ટોલ કરવું",
+    "step1": "ઉપર \"નવી APK ડાઉનલોડ કરો\" બટન દબાવો.",
+    "step2": "ડાઉનલોડ થયેલી ફાઇલ (Udhaar-Khata.apk) ખોલો અને જરૂર પડે તો \"Install from this source\" ની પરવાનગી આપો.",
+    "step3": "ઉધાર ખાતા ખોલો અને Google થી લોગિન કરીને તમારી દુકાન સિંક કરો.",
+    "webFallbackTitle": "iPhone કે કમ્પ્યુટર વાપરો છો?",
+    "webFallbackDesc": "તમે APK ડાઉનલોડ કર્યા વગર સીધા બ્રાઉઝરમાં પણ ઉધાર ખાતા વાપરી અને ઇન્સ્ટોલ કરી શકો છો.",
+    "openWebApp": "વેબ એપ ખોલો",
+    "linkLabel": "Android એપ ડાઉનલોડ કરો (.apk)"
+  },
   "pin": {
     "unlockTitle": "4-અંકનો પિન નાખો",
     "wrongPin": "ખોટો પિન છે. ફરી પ્રયાસ કરો."

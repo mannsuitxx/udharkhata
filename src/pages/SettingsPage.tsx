@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import {
   Clock,
   Cloud,
@@ -10,6 +11,7 @@ import {
   Moon,
   RefreshCw,
   ShieldOff,
+  Smartphone,
   Store,
   Sun,
   Upload,
@@ -52,6 +54,7 @@ interface SettingsPageProps {
   onSyncNow: () => Promise<boolean>;
   onExportBackup: () => Promise<BackupPayload>;
   onImportBackup: (payload: BackupPayload) => Promise<{ customers: number; transactions: number }>;
+  onOpenDownload: () => void;
   onSignOut: () => Promise<void>;
 }
 
@@ -71,6 +74,7 @@ export function SettingsPage({
   onSyncNow,
   onExportBackup,
   onImportBackup,
+  onOpenDownload,
   onSignOut
 }: SettingsPageProps) {
   const { t } = useTranslation();
@@ -617,6 +621,27 @@ export function SettingsPage({
           className="hidden"
         />
       </section>
+
+      {/* Download Android App link (shown in web browser) */}
+      {!Capacitor.isNativePlatform() && (
+        <section
+          className="rounded-2xl p-4 shadow-xs"
+          style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-subtle)' }}
+        >
+          <a
+            href="/download"
+            onClick={(e) => {
+              e.preventDefault();
+              onOpenDownload();
+            }}
+            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold"
+            style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--primary)' }}
+          >
+            <Smartphone className="h-5 w-5" aria-hidden="true" />
+            <span>{t('download.linkLabel')}</span>
+          </a>
+        </section>
+      )}
 
       {/* Sign Out */}
       <section

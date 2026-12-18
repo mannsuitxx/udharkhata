@@ -199,6 +199,22 @@
     "testVoice": "आवाज़ जांचें",
     "noVoiceWarning": "इस फोन में {{language}} आवाज़ नहीं मिली। अपने फोन की Text-to-speech सेटिंग्स में इसे इंस्टॉल करें।"
   },
+  "download": {
+    "pageTitle": "ऐप डाउनलोड",
+    "heading": "उधार खाता Android ऐप डाउनलोड करें",
+    "subtitle": "अपने Android फोन में ऐप इंस्टॉल करें। नए फ़ीचर आने पर ऐप अपने-आप अपडेट हो जाता है।",
+    "version": "वर्ज़न 1.0.0 • ~5 MB • Android 8.0+",
+    "button": "नया APK डाउनलोड करें",
+    "autoUpdateNote": "ऑटो-अपडेट चालू है",
+    "stepsTitle": "Android फोन में कैसे इंस्टॉल करें",
+    "step1": "ऊपर \"नया APK डाउनलोड करें\" बटन दबाएं।",
+    "step2": "डाउनलोड की गई फ़ाइल (Udhaar-Khata.apk) खोलें और पूछने पर \"Install from this source\" की अनुमति दें।",
+    "step3": "उधार खाता खोलें और Google से लॉगिन करके अपनी दुकान सिंक करें।",
+    "webFallbackTitle": "iPhone या कंप्यूटर इस्तेमाल कर रहे हैं?",
+    "webFallbackDesc": "आप बिना APK डाउनलोड किए सीधे ब्राउज़र में भी उधार खाता चला और इंस्टॉल कर सकते हैं।",
+    "openWebApp": "वेब ऐप खोलें",
+    "linkLabel": "Android ऐप डाउनलोड करें (.apk)"
+  },
   "pin": {
     "unlockTitle": "4-अंक का पिन डालें",
     "wrongPin": "गलत पिन। फिर कोशिश करें।"

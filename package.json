@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "cap:sync": "npm run build && npx cap sync android",
-    "apk:build": "npm run cap:sync && cd android && gradlew.bat assembleDebug"
+    "apk:build": "npm run cap:sync && cd android && gradlew.bat assembleDebug && cd .. && node -e \"require('fs').mkdirSync('public/downloads',{recursive:true}); require('fs').copyFileSync('android/app/build/outputs/apk/debug/app-debug.apk','public/downloads/udhaar-khata.apk')\""
   },
   "dependencies": {
     "@capacitor-community/speech-recognition": "^9.0.0",
