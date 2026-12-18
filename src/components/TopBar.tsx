@@ -31,7 +31,8 @@ export function TopBar({
       className="sticky top-0 z-30 shadow-sm"
       style={{
         backgroundColor: '#0F766E',
-        color: '#FFFFFF'
+        color: '#FFFFFF',
+        paddingTop: 'env(safe-area-inset-top)'
       }}
     >
       <div className="mx-auto flex max-w-lg items-center justify-between gap-2 px-3 py-2.5">
