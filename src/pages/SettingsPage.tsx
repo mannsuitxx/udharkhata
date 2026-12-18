@@ -1,4 +1,3 @@
-import { Capacitor } from '@capacitor/core';
 import {
   Clock,
   Cloud,
@@ -30,6 +29,7 @@ import {
   getBackupFilename,
   validateBackupPayload
 } from '../utils/backup';
+import { isRunningInsideApp } from '../utils/platform';
 import { getLanguageDisplayName } from '../voice/confirmation';
 import {
   isSpeechSynthesisSupported,
@@ -623,7 +623,7 @@ export function SettingsPage({
       </section>
 
       {/* Download Android App link (shown in web browser) */}
-      {!Capacitor.isNativePlatform() && (
+      {!isRunningInsideApp() && (
         <section
           className="rounded-2xl p-4 shadow-xs"
           style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-subtle)' }}

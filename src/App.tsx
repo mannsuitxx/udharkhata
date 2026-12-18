@@ -25,6 +25,7 @@ import { SettingsPage } from './pages/SettingsPage';
 import { ShopSetupPage } from './pages/ShopSetupPage';
 import type { AppSyncState, Customer, ShopProfile, Transaction, TransactionType } from './types/ledger';
 import { computeCustomerSummary, computeDashboardMetrics } from './utils/ledgerMath';
+import { isRunningInsideApp } from './utils/platform';
 import {
   buildSpokenConfirmationText,
   buildVisualSaveToast
@@ -434,8 +435,8 @@ export function App() {
     );
   }
 
-  // Public /download route (accessible without logging in)
-  if (routePath === '/download' || routePath === '/download/') {
+  // Public /download route (web browser only; hidden inside the installed app)
+  if ((routePath === '/download' || routePath === '/download/') && !isRunningInsideApp()) {
     return (
       <DownloadPage
         onLanguageChange={handleLanguageChange}

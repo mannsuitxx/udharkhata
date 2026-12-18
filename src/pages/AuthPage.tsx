@@ -5,6 +5,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SUPPORTED_LANGUAGES, type AppLanguage } from '../i18n';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import { isRunningInsideApp } from '../utils/platform';
 
 interface AuthPageProps {
   onLanguageChange: (lang: AppLanguage) => void;
@@ -299,7 +300,7 @@ export function AuthPage({ onLanguageChange, onOpenDownload }: AuthPageProps) {
 
       {/* Footer note */}
       <div className="mx-auto max-w-md space-y-2.5 pb-2 text-center">
-        {!Capacitor.isNativePlatform() && (
+        {!isRunningInsideApp() && (
           <a
             href="/download"
             onClick={(e) => {
