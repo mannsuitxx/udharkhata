@@ -1,0 +1,63 @@
+@import "tailwindcss";
+
+:root {
+  --bg-app: #FFF8EC;
+  --bg-card: #FFFFFF;
+  --bg-subtle: #FEF3D9;
+  --text-main: #292524;
+  --text-muted: #57534E;
+  --border-subtle: #E7DEC8;
+  --primary: #0F766E;
+  --primary-text: #FFFFFF;
+  --due: #C2410C;
+  --due-bg: #FFF1EB;
+  --paid: #15803D;
+  --paid-bg: #ECFDF3;
+  --accent: #F59E0B;
+  --accent-text: #292524;
+}
+
+.dark {
+  --bg-app: #1C1917;
+  --bg-card: #292524;
+  --bg-subtle: #36312F;
+  --text-main: #F5F5F4;
+  --text-muted: #A8A29E;
+  --border-subtle: #44403C;
+  --primary: #34D399;
+  --primary-text: #06281E;
+  --due: #F87171;
+  --due-bg: #3F1D1D;
+  --paid: #34D399;
+  --paid-bg: #123326;
+  --accent: #F59E0B;
+  --accent-text: #1C1917;
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  background-color: var(--bg-app);
+  color: var(--text-main);
+  font-family: 'Noto Sans Gujarati', 'Noto Sans Devanagari', 'Hind', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  line-height: 1.5;
+  overscroll-behavior-y: contain;
+}
+
+/* Ensure all interactive targets are comfortably tappable */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Prevent numeric layout shift on currency amounts */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
