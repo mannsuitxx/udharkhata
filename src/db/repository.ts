@@ -255,18 +255,21 @@ export class DexieLedgerRepository implements LedgerRepository {
   }
 
   async updateTransaction(id: string, input: UpdateTransactionInput): Promise<void> {
+    const existing = await db.transactions.get(id);
+    const updatedAt = Math.max(Date.now(), (existing?.updatedAt ?? 0) + 1);
     await db.transactions.update(id, {
       type: input.type,
       amount: Math.round(input.amount * 100) / 100,
       note: input.note?.trim() || undefined,
       date: input.date,
-      updatedAt: Date.now(),
+      updatedAt,
       syncStatus: 'pending'
     });
   }
 
   async deleteTransaction(id: string): Promise<void> {
-    const now = Date.now();
+    const existing = await db.transactions.get(id);
+    const now = Math.max(Date.now(), (existing?.updatedAt ?? 0) + 1);
     await db.transactions.update(id, {
       deletedAt: now,
       updatedAt: now,

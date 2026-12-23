@@ -7,12 +7,20 @@
     <meta name="description" content="Udhaar Khata — Simple offline digital udhaar book for local shopkeepers" />
     <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
     <link rel="apple-touch-icon" href="/icons/icon-192.png" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Hind:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Noto+Sans+Gujarati:wght@400;500;600;700&display=swap"
-      rel="stylesheet"
-    />
+    <style>
+      html, body { background-color: #FFF8EC; margin: 0; }
+      html.dark, html.dark body { background-color: #1C1917; }
+    </style>
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('udhaar_khata_theme');
+          if (t === 'dark' || (!t && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            document.documentElement.classList.add('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
     <title>Udhaar Khata</title>
   </head>
   <body>

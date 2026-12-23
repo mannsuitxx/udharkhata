@@ -31,7 +31,7 @@ export function BottomNav({ activeTab, overdueCount, onChange }: BottomNavProps)
 
   return (
     <nav
-      className="fixed right-0 bottom-0 left-0 z-30 border-t"
+      className="fixed right-0 bottom-0 left-0 z-30 border-t md:hidden"
       style={{
         backgroundColor: 'var(--bg-card)',
         borderColor: 'var(--border-subtle)',
@@ -49,7 +49,7 @@ export function BottomNav({ activeTab, overdueCount, onChange }: BottomNavProps)
               type="button"
               onClick={() => onChange(item.id)}
               aria-current={active ? 'page' : undefined}
-              className="relative flex min-h-16 flex-col items-center justify-center gap-1 px-2 py-2 transition active:opacity-75"
+              className="relative flex min-h-16 flex-col items-center justify-center gap-0.5 px-1 py-1.5 transition active:opacity-75"
               style={{
                 color: active ? 'var(--primary)' : 'var(--text-muted)'
               }}
@@ -64,14 +64,14 @@ export function BottomNav({ activeTab, overdueCount, onChange }: BottomNavProps)
                 <Icon className="h-6 w-6" strokeWidth={active ? 2.4 : 2} aria-hidden="true" />
                 {item.badge !== undefined && (
                   <span
-                    className="absolute -top-1.5 -right-2.5 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-bold text-white"
-                    style={{ backgroundColor: 'var(--due)' }}
+                    className="absolute -top-1.5 -right-2.5 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-xs font-bold text-white"
+                    style={{ backgroundColor: 'var(--due-solid)' }}
                   >
                     {item.badge}
                   </span>
                 )}
               </div>
-              <span className={`text-xs ${active ? 'font-bold' : 'font-medium'}`}>
+              <span className={`max-w-full truncate text-xs sm:text-sm ${active ? 'font-extrabold' : 'font-semibold'}`}>
                 {item.label}
               </span>
             </button>

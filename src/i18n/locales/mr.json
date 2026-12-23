@@ -3,7 +3,8 @@
   "tagline": "दुकानाचे सोपे उधार खाते",
   "splash": {
     "developedBy": "Autocept टीमने विकसित केले",
-    "loading": "तुमचे खाते लोड होत आहे..."
+    "loading": "तुमचे खाते लोड होत आहे...",
+    "startupError": "ॲप सुरू होऊ शकले नाही. कृपया पुन्हा प्रयत्न करा."
   },
   "nav": {
     "customers": "ग्राहक",
@@ -30,7 +31,10 @@
     "comingSoon": "लवकरच येत आहे",
     "call": "कॉल करा",
     "close": "बंद करा",
-    "clear": "साफ करा"
+    "clear": "साफ करा",
+    "undo": "मागे घ्या",
+    "undone": "नोंद मागे घेतली",
+    "retry": "पुन्हा प्रयत्न"
   },
   "status": {
     "pending": "बाकी",
@@ -59,7 +63,24 @@
     "deleteCustomerConfirm": "{{name}} आणि त्यांच्या सर्व नोंदी काढायच्या का? हे परत येणार नाही.",
     "nameRequired": "कृपया नाव लिहा",
     "selectCustomer": "ग्राहक निवडा",
-    "createNewWithName": "नवीन ग्राहक जोडा \"{{name}}\""
+    "createNewWithName": "नवीन ग्राहक जोडा \"{{name}}\"",
+    "todayGiven": "आज दिले",
+    "todayGot": "आज मिळाले",
+    "addEntry": "नोंद",
+    "lastTx": "शेवटचे: {{date}}",
+    "daysPending": "{{days}} दिवस बाकी",
+    "dueToday": "आजचे बाकी",
+    "noEntriesShort": "अजून नोंदी नाहीत",
+    "clearFilters": "फिल्टर साफ करा",
+    "sortLabel": "क्रम बदला",
+    "sortHighestDue": "सर्वात जास्त बाकी",
+    "sortOldestDue": "सर्वात जुने बाकी",
+    "sortRecent": "अलीकडील व्यवहार",
+    "sortName": "नावानुसार",
+    "selectToView": "खाते पाहण्यासाठी आणि WhatsApp आठवण पाठवण्यासाठी ग्राहक निवडा",
+    "dueTag": "बाकी",
+    "settledTag": "पूर्ण",
+    "advanceTag": "जमा"
   },
   "transaction": {
     "amount": "रक्कम (₹)",
@@ -193,7 +214,10 @@
     "synced": "सिंक",
     "pending": "बाकी",
     "offline": "ऑफलाइन",
-    "syncing": "सिंक होत आहे..."
+    "syncing": "सिंक होत आहे...",
+    "failed": "अयशस्वी",
+    "failedBanner": "सिंक अयशस्वी झाले. तुमच्या नोंदी फोनमध्ये सुरक्षित आहेत.",
+    "offlineBanner": "तुम्ही ऑफलाइन आहात. नोंदी फोनमध्ये जतन आहेत आणि नेट आल्यावर सिंक होतील."
   },
   "tts": {
     "gaveMessage": "{{name}} यांच्या खात्यात {{amount}} रुपये यशस्वीरित्या नोंदवले",

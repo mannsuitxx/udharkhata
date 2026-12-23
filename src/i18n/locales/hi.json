@@ -3,7 +3,8 @@
   "tagline": "दुकान का आसान उधार खाता",
   "splash": {
     "developedBy": "Autocept टीम द्वारा विकसित",
-    "loading": "आपका खाता लोड हो रहा है..."
+    "loading": "आपका खाता लोड हो रहा है...",
+    "startupError": "ऐप शुरू नहीं हो सका। कृपया फिर कोशिश करें।"
   },
   "nav": {
     "customers": "ग्राहक",
@@ -30,7 +31,10 @@
     "comingSoon": "जल्द आ रहा है",
     "call": "कॉल करें",
     "close": "बंद करें",
-    "clear": "साफ़ करें"
+    "clear": "साफ़ करें",
+    "undo": "वापस लें",
+    "undone": "एंट्री हटा दी गई",
+    "retry": "फिर कोशिश"
   },
   "status": {
     "pending": "बाकी",
@@ -59,7 +63,24 @@
     "deleteCustomerConfirm": "{{name}} और उनकी सभी एंट्री हटा दें? यह वापस नहीं आएगा।",
     "nameRequired": "कृपया नाम लिखें",
     "selectCustomer": "ग्राहक चुनें",
-    "createNewWithName": "नया ग्राहक जोड़ें \"{{name}}\""
+    "createNewWithName": "नया ग्राहक जोड़ें \"{{name}}\"",
+    "todayGiven": "आज दिए",
+    "todayGot": "आज मिले",
+    "addEntry": "एंट्री",
+    "lastTx": "आख़िरी: {{date}}",
+    "daysPending": "{{days}} दिन बाकी",
+    "dueToday": "आज का बाकी",
+    "noEntriesShort": "अभी कोई एंट्री नहीं",
+    "clearFilters": "फ़िल्टर साफ़ करें",
+    "sortLabel": "क्रम बदलें",
+    "sortHighestDue": "सबसे ज़्यादा बाकी",
+    "sortOldestDue": "सबसे पुराना बाकी",
+    "sortRecent": "हाल का लेन-देन",
+    "sortName": "नाम के अनुसार",
+    "selectToView": "खाता देखने और WhatsApp रिमाइंडर भेजने के लिए ग्राहक चुनें",
+    "dueTag": "बाकी",
+    "settledTag": "पूरा",
+    "advanceTag": "जमा"
   },
   "transaction": {
     "amount": "रकम (₹)",
@@ -193,7 +214,10 @@
     "synced": "सिंक",
     "pending": "बाकी",
     "offline": "ऑफ़लाइन",
-    "syncing": "सिंक हो रहा..."
+    "syncing": "सिंक हो रहा...",
+    "failed": "विफल",
+    "failedBanner": "सिंक विफल रहा। आपकी एंट्री फोन में सुरक्षित हैं।",
+    "offlineBanner": "आप ऑफ़लाइन हैं। एंट्री फोन में सेव हैं और नेट आने पर सिंक होंगी।"
   },
   "tts": {
     "gaveMessage": "{{name}} के खाते में {{amount}} रुपये सफलतापूर्वक जोड़े गए",

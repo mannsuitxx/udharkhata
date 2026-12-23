@@ -20,7 +20,7 @@ export function QuickAddFab({ onAddCustomer, onAddEntry, onVoiceEntry }: QuickAd
   };
 
   return (
-    <>
+    <div className="md:hidden">
       {open && (
         <div
           className="fixed inset-0 z-30 bg-black/40"
@@ -29,13 +29,13 @@ export function QuickAddFab({ onAddCustomer, onAddEntry, onVoiceEntry }: QuickAd
         />
       )}
 
-      <div className="fixed right-4 bottom-20 z-40 flex flex-col items-end gap-2.5 sm:right-[max(1rem,calc(50%-14rem))]">
+      <div className="fixed right-3 bottom-[76px] z-40 flex flex-col items-end gap-2.5">
         {open && (
-          <div className="flex flex-col items-end gap-2.5 pb-1">
+          <div className="flex flex-col items-end gap-2 pb-1">
             <button
               type="button"
               onClick={() => handleAction(onAddEntry)}
-              className="flex min-h-12 items-center gap-3 rounded-2xl px-4 py-2.5 text-sm font-bold shadow-lg transition active:scale-95"
+              className="flex min-h-12 items-center gap-3 rounded-2xl px-4 py-2 text-base font-bold shadow-lg transition active:scale-95"
               style={{
                 backgroundColor: 'var(--bg-card)',
                 color: 'var(--text-main)',
@@ -44,7 +44,7 @@ export function QuickAddFab({ onAddCustomer, onAddEntry, onVoiceEntry }: QuickAd
             >
               <span>{t('actions.addEntry')}</span>
               <span
-                className="flex h-9 w-9 items-center justify-center rounded-xl text-white"
+                className="flex h-9 w-9 items-center justify-center rounded-xl"
                 style={{ backgroundColor: 'var(--primary)', color: 'var(--primary-text)' }}
               >
                 <PlusCircle className="h-5 w-5" aria-hidden="true" />
@@ -54,7 +54,7 @@ export function QuickAddFab({ onAddCustomer, onAddEntry, onVoiceEntry }: QuickAd
             <button
               type="button"
               onClick={() => handleAction(onAddCustomer)}
-              className="flex min-h-12 items-center gap-3 rounded-2xl px-4 py-2.5 text-sm font-bold shadow-lg transition active:scale-95"
+              className="flex min-h-12 items-center gap-3 rounded-2xl px-4 py-2 text-base font-bold shadow-lg transition active:scale-95"
               style={{
                 backgroundColor: 'var(--bg-card)',
                 color: 'var(--text-main)',
@@ -72,16 +72,15 @@ export function QuickAddFab({ onAddCustomer, onAddEntry, onVoiceEntry }: QuickAd
           </div>
         )}
 
-        {/* Always-visible Mic button next to the floating + button */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
           <button
             type="button"
             onClick={() => handleAction(onVoiceEntry)}
             aria-label={t('actions.voiceEntry')}
             aria-disabled={!speechSupported}
             title={speechSupported ? t('actions.voiceEntry') : t('voice.unsupported')}
-            className={`flex h-14 items-center gap-2 rounded-full px-4 font-bold shadow-xl transition active:scale-95 ${
-              speechSupported ? '' : 'opacity-60'
+            className={`flex h-13 items-center gap-2 rounded-full px-4 font-bold shadow-xl transition active:scale-95 ${
+              speechSupported ? '' : 'opacity-65'
             }`}
             style={{
               backgroundColor: speechSupported ? '#0F766E' : 'var(--bg-card)',
@@ -90,11 +89,11 @@ export function QuickAddFab({ onAddCustomer, onAddEntry, onVoiceEntry }: QuickAd
             }}
           >
             {speechSupported ? (
-              <Mic className="h-6 w-6 shrink-0" strokeWidth={2.4} aria-hidden="true" />
+              <Mic className="h-5 w-5 shrink-0" strokeWidth={2.4} aria-hidden="true" />
             ) : (
-              <MicOff className="h-6 w-6 shrink-0" strokeWidth={2.2} aria-hidden="true" />
+              <MicOff className="h-5 w-5 shrink-0" strokeWidth={2.2} aria-hidden="true" />
             )}
-            <span className="text-sm">{t('actions.voiceEntry')}</span>
+            <span className="text-sm font-extrabold">{t('actions.voiceEntry')}</span>
           </button>
 
           <button
@@ -102,12 +101,12 @@ export function QuickAddFab({ onAddCustomer, onAddEntry, onVoiceEntry }: QuickAd
             onClick={() => setOpen((prev) => !prev)}
             aria-expanded={open}
             aria-label={t('actions.add')}
-            className="flex h-14 w-14 items-center justify-center rounded-full bg-[#F59E0B] text-[#292524] shadow-xl transition active:scale-95"
+            className="flex h-13 w-13 items-center justify-center rounded-full bg-[#F59E0B] text-[#292524] shadow-xl transition active:scale-95"
           >
             {open ? <X className="h-7 w-7" strokeWidth={2.5} /> : <Plus className="h-7 w-7" strokeWidth={2.8} />}
           </button>
         </div>
       </div>
-    </>
+    </div>
   );
 }

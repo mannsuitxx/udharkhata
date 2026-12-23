@@ -218,8 +218,8 @@ export function TransactionModal({
               aria-pressed={type === 'gave'}
               className="flex min-h-14 flex-col items-center justify-center rounded-2xl border-2 px-3 py-2 transition"
               style={{
-                backgroundColor: type === 'gave' ? 'var(--due)' : 'var(--bg-app)',
-                borderColor: type === 'gave' ? 'var(--due)' : 'var(--border-subtle)',
+                backgroundColor: type === 'gave' ? 'var(--due-solid)' : 'var(--bg-app)',
+                borderColor: type === 'gave' ? 'var(--due-solid)' : 'var(--border-subtle)',
                 color: type === 'gave' ? '#FFFFFF' : 'var(--text-main)'
               }}
             >
@@ -236,8 +236,8 @@ export function TransactionModal({
               aria-pressed={type === 'received'}
               className="flex min-h-14 flex-col items-center justify-center rounded-2xl border-2 px-3 py-2 transition"
               style={{
-                backgroundColor: type === 'received' ? 'var(--paid)' : 'var(--bg-app)',
-                borderColor: type === 'received' ? 'var(--paid)' : 'var(--border-subtle)',
+                backgroundColor: type === 'received' ? 'var(--paid-solid)' : 'var(--bg-app)',
+                borderColor: type === 'received' ? 'var(--paid-solid)' : 'var(--border-subtle)',
                 color: type === 'received' ? '#FFFFFF' : 'var(--text-main)'
               }}
             >

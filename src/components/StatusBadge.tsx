@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, Clock } from 'lucide-react';
+import { AlertTriangle, ArrowDownLeft, CheckCircle2, Clock } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { CustomerStatus } from '../types/ledger';
 
@@ -14,7 +14,7 @@ export function StatusBadge({ status, overdueDays, compact = false }: StatusBadg
   if (status === 'overdue') {
     return (
       <span
-        className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold tracking-wide"
+        className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold tracking-wide"
         style={{
           backgroundColor: 'var(--due-bg)',
           color: 'var(--due)',
@@ -33,7 +33,7 @@ export function StatusBadge({ status, overdueDays, compact = false }: StatusBadg
   if (status === 'pending') {
     return (
       <span
-        className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold"
+        className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold"
         style={{
           backgroundColor: 'var(--bg-subtle)',
           color: 'var(--due)',
@@ -46,9 +46,25 @@ export function StatusBadge({ status, overdueDays, compact = false }: StatusBadg
     );
   }
 
+  if (status === 'advance') {
+    return (
+      <span
+        className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold"
+        style={{
+          backgroundColor: 'var(--paid-bg)',
+          color: 'var(--paid)',
+          border: '1px solid color-mix(in srgb, var(--paid) 30%, transparent)'
+        }}
+      >
+        <ArrowDownLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        <span>{t('status.advance')}</span>
+      </span>
+    );
+  }
+
   return (
     <span
-      className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold"
+      className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold"
       style={{
         backgroundColor: 'var(--paid-bg)',
         color: 'var(--paid)',
@@ -56,7 +72,7 @@ export function StatusBadge({ status, overdueDays, compact = false }: StatusBadg
       }}
     >
       <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-      <span>{status === 'advance' ? t('status.advance') : t('status.paid')}</span>
+      <span>{t('status.paid')}</span>
     </span>
   );
 }

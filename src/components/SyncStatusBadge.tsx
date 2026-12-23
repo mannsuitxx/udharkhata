@@ -1,4 +1,4 @@
-import { Cloud, CloudOff, RefreshCw } from 'lucide-react';
+import { AlertCircle, Cloud, CloudOff, RefreshCw, UploadCloud } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { AppSyncState } from '../types/ledger';
 
@@ -13,18 +13,33 @@ export function SyncStatusBadge({ state, onSyncNow }: SyncStatusBadgeProps) {
   const label =
     state === 'syncing'
       ? t('sync.syncing')
-      : state === 'pending'
-        ? t('sync.pending')
-        : state === 'offline'
-          ? t('sync.offline')
-          : t('sync.synced');
+      : state === 'failed'
+        ? t('sync.failed')
+        : state === 'pending'
+          ? t('sync.pending')
+          : state === 'offline'
+            ? t('sync.offline')
+            : t('sync.synced');
 
-  const bgClass =
-    state === 'offline'
-      ? 'bg-white/15 text-white/90'
+  const styleClass =
+    state === 'failed'
+      ? 'bg-[#B91C1C] text-white ring-1 ring-white/30'
       : state === 'pending'
         ? 'bg-[#F59E0B] text-[#292524]'
-        : 'bg-white/20 text-white';
+        : state === 'offline'
+          ? 'bg-black/25 text-white'
+          : 'bg-white/15 text-white hover:bg-white/25';
+
+  const Icon =
+    state === 'offline'
+      ? CloudOff
+      : state === 'failed'
+        ? AlertCircle
+        : state === 'syncing'
+          ? RefreshCw
+          : state === 'pending'
+            ? UploadCloud
+            : Cloud;
 
   return (
     <button
@@ -33,18 +48,13 @@ export function SyncStatusBadge({ state, onSyncNow }: SyncStatusBadgeProps) {
       disabled={state === 'offline' || state === 'syncing'}
       aria-label={label}
       title={label}
-      className={`inline-flex min-h-8 items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold transition active:scale-95 disabled:opacity-90 ${bgClass}`}
+      className={`inline-flex min-h-12 shrink-0 items-center gap-1 rounded-xl px-2 text-xs font-bold transition active:scale-95 disabled:opacity-90 sm:px-2.5 sm:text-sm ${styleClass}`}
     >
-      {state === 'offline' ? (
-        <CloudOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-      ) : state === 'syncing' ? (
-        <RefreshCw className="h-3.5 w-3.5 shrink-0 animate-spin" aria-hidden="true" />
-      ) : state === 'pending' ? (
-        <RefreshCw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-      ) : (
-        <Cloud className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-      )}
-      <span>{label}</span>
+      <Icon
+        className={`h-4 w-4 shrink-0 ${state === 'syncing' ? 'animate-spin' : ''}`}
+        aria-hidden="true"
+      />
+      <span className="whitespace-nowrap">{label}</span>
     </button>
   );
 }

@@ -1,7 +1,7 @@
 import type { AppLanguage } from '../i18n';
 
 export type RecordSyncStatus = 'synced' | 'pending';
-export type AppSyncState = 'synced' | 'pending' | 'offline' | 'syncing';
+export type AppSyncState = 'synced' | 'pending' | 'offline' | 'syncing' | 'failed';
 
 export type TransactionType = 'gave' | 'received';
 

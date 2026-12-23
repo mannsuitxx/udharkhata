@@ -2,12 +2,14 @@ import { App as CapApp } from '@capacitor/app';
 import { Browser } from '@capacitor/browser';
 import { Capacitor } from '@capacitor/core';
 import { useLiveQuery } from 'dexie-react-hooks';
+import { BookOpen, RotateCcw, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BottomNav, type NavTab } from './components/BottomNav';
 import { CustomerModal } from './components/CustomerModal';
 import { PinLockScreen } from './components/PinLockScreen';
 import { QuickAddFab } from './components/QuickAddFab';
+import { SideNav } from './components/SideNav';
 import { SplashScreen } from './components/SplashScreen';
 import { TopBar } from './components/TopBar';
 import { TransactionModal } from './components/TransactionModal';
@@ -22,10 +24,10 @@ import { CustomerDetailPage } from './pages/CustomerDetailPage';
 import { CustomersPage, type CustomerFilter } from './pages/CustomersPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { DownloadPage } from './pages/DownloadPage';
+import { RushModePage } from './pages/RushModePage';
 import { SettingsPage } from './pages/SettingsPage';
 import { ShopSetupPage } from './pages/ShopSetupPage';
-import { RushModePage } from './pages/RushModePage';
-import type { AppSyncState, Customer, ShopProfile, Transaction, TransactionType } from './types/ledger';
+import type { AppSettings, AppSyncState, Customer, ShopProfile, Transaction, TransactionType } from './types/ledger';
 import { computeCustomerSummary, computeDashboardMetrics } from './utils/ledgerMath';
 import { isRunningInsideApp } from './utils/platform';
 import {
@@ -35,17 +37,45 @@ import {
 import { playEntryChime } from './voice/playEntryChime';
 import { isSpeechSynthesisSupported, speakWithVoiceSelection } from './voice/speak';
 
+type UndoableAction =
+  | { kind: 'create'; tx: Transaction }
+  | { kind: 'edit'; prev: Transaction };
+
+function useIsTabletOrDesktop() {
+  const [matches, setMatches] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 768 : false
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(min-width: 768px)');
+    const onChange = () => setMatches(mq.matches);
+    onChange();
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  return matches;
+}
+
 export function App() {
   const { i18n, t } = useTranslation();
+  const isMdUp = useIsTabletOrDesktop();
 
+  const [settingsReady, setSettingsReady] = useState(false);
   const [ready, setReady] = useState(false);
-  const [splashMinimumElapsed, setSplashMinimumElapsed] = useState(false);
+  const [startupError, setStartupError] = useState<string | null>(null);
+  const [startupAttempt, setStartupAttempt] = useState(0);
+  const [splashIntroDone, setSplashIntroDone] = useState(false);
+  const [splashExiting, setSplashExiting] = useState(false);
+  const [splashDone, setSplashDone] = useState(false);
   const [ownerId, setOwnerId] = useState<string | null>(null);
   const [pinVerified, setPinVerified] = useState(false);
   const [isOnline, setIsOnline] = useState(
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
   const [isSyncing, setIsSyncing] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
   const syncTimerRef = useRef<number | null>(null);
 
   const [activeTab, setActiveTab] = useState<NavTab>('customers');
@@ -69,12 +99,14 @@ export function App() {
   const [voiceFixedCustomerId, setVoiceFixedCustomerId] = useState<string | null>(null);
   const [offlineBanner, setOfflineBanner] = useState<string | null>(null);
   const [saveToast, setSaveToast] = useState<string | null>(null);
+  const [undoAction, setUndoAction] = useState<UndoableAction | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setSplashMinimumElapsed(true), 5000);
+    if (!settingsReady) return;
+    const timer = window.setTimeout(() => setSplashIntroDone(true), 1200);
     return () => window.clearTimeout(timer);
-  }, []);
+  }, [settingsReady]);
 
   // Handle Capacitor deep-link callback after Google OAuth / Magic Link in Chrome Custom Tabs
   useEffect(() => {
@@ -140,55 +172,88 @@ export function App() {
     };
   }, []);
 
-  // Initialize local settings + check auth session (with offline fallback)
+  // Initialize local settings + verify auth session ownership before rendering any cached data
   useEffect(() => {
     let mounted = true;
 
-    const bootstrap = async () => {
-      const s = await ledgerRepo.initSettings();
-      if (!mounted) return;
-      if (s.language && s.language !== i18n.language) {
-        await i18n.changeLanguage(s.language);
+    const verifyOfflineCachedOwner = async (cachedOwnerId: string | null, cachedShopId: string | null) => {
+      if (!cachedOwnerId || !cachedShopId) return null;
+      const ownedShop = await db.shops.where('ownerId').equals(cachedOwnerId).first();
+      if (ownedShop && ownedShop.id === cachedShopId && ownedShop.ownerId === cachedOwnerId) {
+        return cachedOwnerId;
       }
-      if (!s.pinHash) {
-        setPinVerified(true);
-      }
-
-      if (isSupabaseConfigured && supabase) {
-        try {
-          const { data } = await supabase.auth.getSession();
-          if (!mounted) return;
-          const sessionUserId = data.session?.user?.id ?? null;
-          if (sessionUserId) {
-            setOwnerId(sessionUserId);
-            await ledgerRepo.updateSettings({ activeOwnerId: sessionUserId });
-            // Try loading shop remotely if not cached locally
-            const localShop = await db.shops.where('ownerId').equals(sessionUserId).first();
-            if (!localShop) {
-              await fetchRemoteShopForOwner(sessionUserId);
-            }
-          } else if (!navigator.onLine && s.activeOwnerId && s.activeShopId) {
-            // Allow offline access if shopkeeper was previously signed in on this device
-            setOwnerId(s.activeOwnerId);
-          } else {
-            setOwnerId(null);
-          }
-        } catch {
-          if (!navigator.onLine && s.activeOwnerId && s.activeShopId) {
-            setOwnerId(s.activeOwnerId);
-          }
-        }
-      }
-      if (mounted) setReady(true);
+      return null;
     };
 
-    bootstrap();
+    const bootstrap = async () => {
+      try {
+        setStartupError(null);
+        const s = await ledgerRepo.initSettings();
+        if (!mounted) return;
+        if (s.language && s.language !== i18n.language) {
+          await i18n.changeLanguage(s.language);
+        }
+        if (!mounted) return;
+        setSettingsReady(true);
+        if (!s.pinHash) {
+          setPinVerified(true);
+        }
+
+        if (isSupabaseConfigured && supabase) {
+          try {
+            const { data } = await supabase.auth.getSession();
+            if (!mounted) return;
+            const sessionUserId = data.session?.user?.id ?? null;
+            if (sessionUserId) {
+              // Never expose cached records belonging to a different user
+              if (s.activeOwnerId && s.activeOwnerId !== sessionUserId) {
+                await ledgerRepo.clearLocalUserData();
+              }
+              setOwnerId(sessionUserId);
+              await ledgerRepo.updateSettings({ activeOwnerId: sessionUserId });
+              const localShop = await db.shops.where('ownerId').equals(sessionUserId).first();
+              if (!localShop) {
+                await fetchRemoteShopForOwner(sessionUserId);
+              }
+            } else if (!navigator.onLine) {
+              const verifiedOwner = await verifyOfflineCachedOwner(s.activeOwnerId, s.activeShopId);
+              if (!mounted) return;
+              setOwnerId(verifiedOwner);
+            } else {
+              setOwnerId(null);
+            }
+          } catch {
+            if (!navigator.onLine) {
+              const verifiedOwner = await verifyOfflineCachedOwner(s.activeOwnerId, s.activeShopId);
+              if (!mounted) return;
+              setOwnerId(verifiedOwner);
+            } else {
+              setOwnerId(null);
+            }
+          }
+        }
+        if (mounted) setReady(true);
+      } catch (err) {
+        console.error('[Startup] Failed to initialize app:', err);
+        if (mounted) {
+          setSettingsReady(true);
+          setStartupError(t('splash.startupError'));
+        }
+      }
+    };
+
+    void bootstrap();
 
     if (isSupabaseConfigured && supabase) {
       const { data: listener } = supabase.auth.onAuthStateChange(async (_event, session) => {
         if (!mounted) return;
         const uid = session?.user?.id ?? null;
         if (uid) {
+          const existingSettings = await ledgerRepo.getSettings();
+          if (existingSettings.activeOwnerId && existingSettings.activeOwnerId !== uid) {
+            await ledgerRepo.clearLocalUserData();
+            setSelectedCustomerId(null);
+          }
           await ledgerRepo.updateSettings({ activeOwnerId: uid });
           const localShop = await db.shops.where('ownerId').equals(uid).first();
           if (!localShop) {
@@ -199,6 +264,7 @@ export function App() {
           setOwnerId(uid);
           setPinVerified((prev) => prev || !latestSettings.pinHash);
         } else if (navigator.onLine) {
+          setSelectedCustomerId(null);
           setOwnerId(null);
         }
       });
@@ -211,18 +277,24 @@ export function App() {
     return () => {
       mounted = false;
     };
-  }, [i18n]);
+  }, [i18n, startupAttempt, t]);
 
-  const settingsRecord = useLiveQuery(() => db.settings.get('default'), [], DEFAULT_SETTINGS);
+  const settingsRecord = useLiveQuery(
+    () => db.settings.get('default'),
+    [],
+    undefined as AppSettings | undefined
+  );
   const settings = settingsRecord ?? DEFAULT_SETTINGS;
 
+  // Distinguish loading (`undefined`) from missing (`null`) so cached UI renders immediately after check
   const shop = useLiveQuery(
-    async () => {
-      if (!ownerId) return undefined;
-      return db.shops.where('ownerId').equals(ownerId).first();
+    async (): Promise<ShopProfile | null> => {
+      if (!ownerId) return null;
+      const found = await db.shops.where('ownerId').equals(ownerId).first();
+      return found ?? null;
     },
     [ownerId],
-    undefined as ShopProfile | undefined
+    undefined as ShopProfile | null | undefined
   );
 
   const rawCustomers = useLiveQuery(
@@ -231,7 +303,7 @@ export function App() {
       return db.customers.where('shopId').equals(shop.id).toArray();
     },
     [shop?.id],
-    [] as Customer[]
+    undefined as Customer[] | undefined
   );
 
   const rawTransactions = useLiveQuery(
@@ -240,34 +312,60 @@ export function App() {
       return db.transactions.where('shopId').equals(shop.id).toArray();
     },
     [shop?.id],
-    [] as Transaction[]
+    undefined as Transaction[] | undefined
   );
 
+  const isLedgerLoading = rawCustomers === undefined || rawTransactions === undefined;
+  const isBootReady = ready && !startupError && (!ownerId || shop !== undefined);
+
+  useEffect(() => {
+    if (!isBootReady || !splashIntroDone || splashDone) return;
+    setSplashExiting(true);
+    const timer = window.setTimeout(() => {
+      setSplashDone(true);
+    }, 260);
+    return () => window.clearTimeout(timer);
+  }, [isBootReady, splashIntroDone, splashDone]);
+
   // Filter out soft-deleted tombstones for UI rendering
-  const customers = useMemo(() => rawCustomers.filter((c) => !c.deletedAt), [rawCustomers]);
-  const transactions = useMemo(() => rawTransactions.filter((t) => !t.deletedAt), [rawTransactions]);
+  const customers = useMemo(
+    () => (rawCustomers ?? []).filter((c) => !c.deletedAt),
+    [rawCustomers]
+  );
+  const transactions = useMemo(
+    () => (rawTransactions ?? []).filter((t) => !t.deletedAt),
+    [rawTransactions]
+  );
 
   const hasPendingChanges = useMemo(() => {
     if (!shop) return false;
     if (shop.syncStatus === 'pending') return true;
-    if (rawCustomers.some((c) => c.syncStatus === 'pending')) return true;
-    if (rawTransactions.some((t) => t.syncStatus === 'pending')) return true;
+    if ((rawCustomers ?? []).some((c) => c.syncStatus === 'pending')) return true;
+    if ((rawTransactions ?? []).some((t) => t.syncStatus === 'pending')) return true;
     return false;
   }, [shop, rawCustomers, rawTransactions]);
 
   const syncState: AppSyncState = useMemo(() => {
     if (!isOnline || !isSupabaseConfigured) return 'offline';
     if (isSyncing) return 'syncing';
+    if (syncError) return 'failed';
     if (hasPendingChanges) return 'pending';
     return 'synced';
-  }, [isOnline, isSyncing, hasPendingChanges]);
+  }, [isOnline, isSyncing, syncError, hasPendingChanges]);
 
   const runSync = useCallback(async (): Promise<boolean> => {
     if (!shop || !isOnline || !isSupabaseConfigured) return false;
     setIsSyncing(true);
     try {
       const res = await syncWithCloud(shop.id);
-      return res.status === 'synced';
+      if (res.status === 'synced') {
+        setSyncError(null);
+        return true;
+      }
+      if (res.status === 'error') {
+        setSyncError(res.errorMessage ?? 'Sync failed');
+      }
+      return false;
     } finally {
       setIsSyncing(false);
     }
@@ -299,15 +397,21 @@ export function App() {
   }, [shop?.id, isOnline, runSync]);
 
   useEffect(() => {
-    if (typeof document === 'undefined') return;
-    document.documentElement.classList.toggle('dark', settings.theme === 'dark');
-  }, [settings.theme]);
+    if (typeof document === 'undefined' || !settingsRecord) return;
+    const isDark = settingsRecord.theme === 'dark';
+    document.documentElement.classList.toggle('dark', isDark);
+    try {
+      window.localStorage.setItem('udhaar_khata_theme', settingsRecord.theme);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [settingsRecord]);
 
   useEffect(() => {
-    if (settings.language && settings.language !== i18n.language) {
-      void i18n.changeLanguage(settings.language);
+    if (settingsRecord?.language && settingsRecord.language !== i18n.language) {
+      void i18n.changeLanguage(settingsRecord.language);
     }
-  }, [settings.language, i18n]);
+  }, [settingsRecord?.language, i18n]);
 
   // Group transactions by customerId
   const txByCustomer = useMemo(() => {
@@ -334,6 +438,40 @@ export function App() {
     if (!selectedCustomerId) return null;
     return summaries.find((s) => s.customer.id === selectedCustomerId) ?? null;
   }, [summaries, selectedCustomerId]);
+
+  const showToastWithUndo = useCallback((message: string, undo: UndoableAction | null = null) => {
+    setSaveToast(message);
+    setUndoAction(undo);
+    if (toastTimerRef.current) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      setSaveToast(null);
+      setUndoAction(null);
+    }, 6000);
+  }, []);
+
+  const handleUndoLastTransaction = useCallback(async () => {
+    if (!undoAction) return;
+    const action = undoAction;
+    setUndoAction(null);
+    if (toastTimerRef.current) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+
+    if (action.kind === 'create') {
+      await ledgerRepo.deleteTransaction(action.tx.id);
+    } else {
+      await ledgerRepo.updateTransaction(action.prev.id, {
+        type: action.prev.type,
+        amount: action.prev.amount,
+        date: action.prev.date,
+        note: action.prev.note
+      });
+    }
+    scheduleSync();
+    showToastWithUndo(t('actions.undone'), null);
+  }, [undoAction, scheduleSync, showToastWithUndo, t]);
 
   const handleLanguageChange = async (lang: AppLanguage) => {
     await i18n.changeLanguage(lang);
@@ -379,18 +517,17 @@ export function App() {
   };
 
   const announceNewTransaction = useCallback(
-    (customerName: string, type: TransactionType, amount: number, previousPending: number) => {
+    (
+      customerName: string,
+      type: TransactionType,
+      amount: number,
+      previousPending: number,
+      undo?: UndoableAction
+    ) => {
       const updatedPending =
         Math.round((previousPending + (type === 'gave' ? amount : -amount)) * 100) / 100;
       const toastMsg = buildVisualSaveToast(type, amount, customerName, t);
-
-      setSaveToast(toastMsg);
-      if (toastTimerRef.current) {
-        window.clearTimeout(toastTimerRef.current);
-      }
-      toastTimerRef.current = window.setTimeout(() => {
-        setSaveToast(null);
-      }, 4000);
+      showToastWithUndo(toastMsg, undo ?? null);
 
       const ttsEnabled = settings.ttsEnabled ?? true;
       const ttsVolume = settings.ttsVolume ?? 1;
@@ -412,7 +549,6 @@ export function App() {
         void speakWithVoiceSelection(
           lang,
           (sel) => {
-            // If no native voice exists for gu/hi/mr, speak the selected language phonetically
             const usePhoneticFallback =
               lang !== 'en' && (sel.tier === 'fallback' || sel.tier === 'none');
 
@@ -444,77 +580,90 @@ export function App() {
       settings.ttsRate,
       settings.ttsSpeakBalance,
       settings.ttsVolume,
+      showToastWithUndo,
       t
     ]
   );
 
-  if (!ready || !splashMinimumElapsed) {
-    return <SplashScreen />;
-  }
+  // Only build screen content once auth ownership & shop resolution finish (never expose cached data early)
+  let screenContent: React.ReactNode = null;
 
-  // Public /download route (web browser only; hidden inside the installed app)
-  if ((routePath === '/download' || routePath === '/download/') && !isRunningInsideApp()) {
-    return (
-      <DownloadPage
-        onLanguageChange={handleLanguageChange}
-        onOpenWebApp={() => navigateTo('/')}
-      />
-    );
-  }
+  if (isBootReady) {
+    if ((routePath === '/download' || routePath === '/download/') && !isRunningInsideApp()) {
+      screenContent = (
+        <DownloadPage
+          onLanguageChange={handleLanguageChange}
+          onOpenWebApp={() => navigateTo('/')}
+        />
+      );
+    } else if (!ownerId) {
+      screenContent = (
+        <AuthPage
+          onLanguageChange={handleLanguageChange}
+          onOpenDownload={() => navigateTo('/download')}
+        />
+      );
+    } else if (settings.pinHash && !pinVerified) {
+      screenContent = (
+        <PinLockScreen
+          expectedPinHash={settings.pinHash}
+          onUnlock={() => setPinVerified(true)}
+        />
+      );
+    } else if (!shop) {
+      screenContent = (
+        <ShopSetupPage
+          initialLanguage={settings.language}
+          onLanguageChange={handleLanguageChange}
+          onSaveShop={async (data) => {
+            const created = await ledgerRepo.saveShopProfile({
+              ownerId,
+              shopName: data.shopName,
+              ownerName: data.ownerName,
+              language: data.language
+            });
+            await syncWithCloud(created.id);
+          }}
+        />
+      );
+    } else {
+      const showingMobileDetail = !isMdUp && selectedSummary !== null;
 
-  // Gate 1: Authentication (Google Sign-In / Email Magic Link)
-  if (!ownerId) {
-    return (
-      <AuthPage
-        onLanguageChange={handleLanguageChange}
-        onOpenDownload={() => navigateTo('/download')}
-      />
-    );
-  }
+      const renderDetailContent = (summary: NonNullable<typeof selectedSummary>) => (
+        <CustomerDetailPage
+          summary={summary}
+          transactions={txByCustomer.get(summary.customer.id) ?? []}
+          onAddTransaction={(type) => openAddTransaction(summary.customer.id, type)}
+          onEditTransaction={(tx) => {
+            setEditingTx(tx);
+            setTxFixedCustomerId(tx.customerId);
+            setTxModalOpen(true);
+          }}
+          onEditCustomer={() => {
+            setEditingCustomer(summary.customer);
+            setCustomerModalOpen(true);
+          }}
+          onDeleteCustomer={async () => {
+            const id = summary.customer.id;
+            setSelectedCustomerId(null);
+            await ledgerRepo.deleteCustomer(id);
+            scheduleSync();
+          }}
+        />
+      );
 
-  // Gate 2: Local 4-digit PIN lock (never synced)
-  if (settings.pinHash && !pinVerified) {
-    return (
-      <PinLockScreen
-        expectedPinHash={settings.pinHash}
-        onUnlock={() => setPinVerified(true)}
-      />
-    );
-  }
-
-  // Gate 3: Shop profile setup for first-time owners
-  if (!shop) {
-    return (
-      <ShopSetupPage
-        initialLanguage={settings.language}
-        onLanguageChange={handleLanguageChange}
-        onSaveShop={async (data) => {
-          const created = await ledgerRepo.saveShopProfile({
-            ownerId,
-            shopName: data.shopName,
-            ownerName: data.ownerName,
-            language: data.language
-          });
-          await syncWithCloud(created.id);
-        }}
-      />
-    );
-  }
-
-  const showingDetail = selectedSummary !== null;
-
-  return (
-    <div className="min-h-screen" style={{ backgroundColor: 'var(--bg-app)', color: 'var(--text-main)' }}>
+      screenContent = (
+        <div className="min-h-screen" style={{ backgroundColor: 'var(--bg-app)', color: 'var(--text-main)' }}>
       <TopBar
         title={
-          showingDetail
+          showingMobileDetail
             ? selectedSummary.customer.name
             : activeTab === 'rush'
               ? t('nav.rushMode')
               : shop.shopName
         }
-        subtitle={showingDetail ? undefined : shop.ownerName}
-        showBack={showingDetail}
+        subtitle={showingMobileDetail ? undefined : shop.ownerName}
+        showBack={showingMobileDetail}
         onBack={() => setSelectedCustomerId(null)}
         onLanguageChange={handleLanguageChange}
         syncState={syncState}
@@ -523,130 +672,221 @@ export function App() {
         }}
       />
 
-      <main className="mx-auto max-w-lg px-3.5 pt-4">
-        {saveToast && (
-          <div
-            role="status"
-            className="mb-3 rounded-2xl px-4 py-3 text-sm font-bold shadow-sm"
-            style={{ backgroundColor: 'var(--paid-bg)', color: 'var(--paid)' }}
-          >
-            {saveToast}
-          </div>
-        )}
-        {offlineBanner && (
-          <div
-            role="status"
-            className="mb-3 rounded-2xl px-4 py-3 text-xs font-bold shadow-xs"
-            style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--due)' }}
-          >
-            {offlineBanner}
-          </div>
-        )}
-        {showingDetail ? (
-          <CustomerDetailPage
-            summary={selectedSummary}
-            transactions={txByCustomer.get(selectedSummary.customer.id) ?? []}
-            onAddTransaction={(type) => openAddTransaction(selectedSummary.customer.id, type)}
-            onEditTransaction={(tx) => {
-              setEditingTx(tx);
-              setTxFixedCustomerId(tx.customerId);
-              setTxModalOpen(true);
-            }}
-            onEditCustomer={() => {
-              setEditingCustomer(selectedSummary.customer);
-              setCustomerModalOpen(true);
-            }}
-            onDeleteCustomer={async () => {
-              const id = selectedSummary.customer.id;
+      <div className="mx-auto flex max-w-7xl">
+        {/* Tablet (768px) rail & Desktop (1024px+) sidebar */}
+        <SideNav
+          activeTab={activeTab}
+          overdueCount={dashboardMetrics.overdueCount}
+          onChange={(tab) => {
+            if (tab !== 'customers') {
               setSelectedCustomerId(null);
-              await ledgerRepo.deleteCustomer(id);
-              scheduleSync();
-            }}
-          />
-        ) : activeTab === 'rush' ? (
-          <RushModePage
-            customers={customers}
-            onAddCustomer={openAddCustomer}
-            onSpeakEntry={() => openVoiceEntry(null)}
-            onSave={async (data) => {
-              await ledgerRepo.addTransaction({
-                shopId: shop.id,
-                ...data
-              });
-              scheduleSync();
-              void playEntryChime();
-            }}
-          />
-        ) : activeTab === 'customers' ? (
-          <CustomersPage
-            summaries={summaries}
-            totalMarketPending={dashboardMetrics.totalMarketPending}
-            filter={customerFilter}
-            onFilterChange={setCustomerFilter}
-            onSelectCustomer={(id) => setSelectedCustomerId(id)}
-            onAddFirstCustomer={openAddCustomer}
-          />
-        ) : activeTab === 'dashboard' ? (
-          <DashboardPage
-            metrics={dashboardMetrics}
-            overdueDaysThreshold={settings.overdueDays}
-            onSelectCustomer={(id) => setSelectedCustomerId(id)}
-            onViewOverdue={() => {
-              setCustomerFilter('overdue');
-              setActiveTab('customers');
-            }}
-          />
-        ) : (
-          <SettingsPage
-            settings={settings}
-            shop={shop}
-            syncState={syncState}
-            hasPendingChanges={hasPendingChanges}
-            onSaveShopProfile={async (data) => {
-              await ledgerRepo.updateShopProfile(shop.id, data);
-              scheduleSync();
-            }}
-            onLanguageChange={handleLanguageChange}
-            onThemeChange={async (theme) => {
-              await ledgerRepo.updateSettings({ theme });
-            }}
-            onOverdueDaysChange={async (overdueDays) => {
-              await ledgerRepo.updateShopProfile(shop.id, { overdueDays });
-              scheduleSync();
-            }}
-            onSavePinHash={async (pinHash) => {
-              await ledgerRepo.updateSettings({ pinHash });
-            }}
-            onSaveTtsSettings={async (patch) => {
-              await ledgerRepo.updateSettings(patch);
-            }}
-            onSyncNow={runSync}
-            onExportBackup={() => ledgerRepo.exportBackup(shop.id)}
-            onImportBackup={async (payload) => {
-              const res = await ledgerRepo.importBackup(shop.id, payload);
-              scheduleSync();
-              return res;
-            }}
-            onOpenDownload={() => navigateTo('/download')}
-            onSignOut={async () => {
-              if (supabase) {
-                try {
-                  await supabase.auth.signOut();
-                } catch {
-                  // Ignore network errors when signing out locally
-                }
-              }
-              setSelectedCustomerId(null);
-              setActiveTab('customers');
-              await ledgerRepo.clearLocalUserData();
-              setOwnerId(null);
-              setPinVerified(true);
-            }}
-          />
-        )}
-      </main>
+            }
+            setActiveTab(tab);
+          }}
+          onAddCustomer={openAddCustomer}
+          onAddEntry={() => openAddTransaction(selectedCustomerId, 'gave')}
+          onVoiceEntry={() => openVoiceEntry(selectedCustomerId)}
+        />
 
-      {!showingDetail && (
+        <main className="min-w-0 flex-1 px-3 pt-2.5 md:px-5 md:pt-4">
+          {saveToast && (
+            <div
+              role="status"
+              className="mb-2.5 flex items-center justify-between gap-2 rounded-2xl px-3.5 py-2 text-base font-bold shadow-sm"
+              style={{
+                backgroundColor: 'var(--paid-bg)',
+                color: 'var(--paid)',
+                border: '1px solid color-mix(in srgb, var(--paid) 30%, transparent)'
+              }}
+            >
+              <span className="min-w-0 flex-1">{saveToast}</span>
+              {undoAction && (
+                <button
+                  type="button"
+                  onClick={() => void handleUndoLastTransaction()}
+                  className="inline-flex min-h-12 shrink-0 items-center gap-1.5 rounded-xl px-3 text-sm font-extrabold text-white transition active:scale-95"
+                  style={{ backgroundColor: 'var(--primary)' }}
+                >
+                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                  <span>{t('actions.undo')}</span>
+                </button>
+              )}
+            </div>
+          )}
+
+          {offlineBanner && (
+            <div
+              role="status"
+              className="mb-2.5 rounded-2xl px-4 py-3 text-sm font-bold shadow-xs"
+              style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--due)' }}
+            >
+              {offlineBanner}
+            </div>
+          )}
+
+          {showingMobileDetail ? (
+            renderDetailContent(selectedSummary)
+          ) : activeTab === 'rush' ? (
+            <div className="mx-auto max-w-xl">
+              <RushModePage
+                customers={customers}
+                onAddCustomer={openAddCustomer}
+                onSpeakEntry={() => openVoiceEntry(null)}
+                onSave={async (data) => {
+                  const created = await ledgerRepo.addTransaction({
+                    shopId: shop.id,
+                    ...data
+                  });
+                  scheduleSync();
+                  void playEntryChime();
+                  showToastWithUndo(t('transaction.rushSaved'), { kind: 'create', tx: created });
+                }}
+              />
+            </div>
+          ) : activeTab === 'customers' ? (
+            <div className="lg:grid lg:grid-cols-[minmax(360px,460px)_1fr] lg:items-start lg:gap-5">
+              <CustomersPage
+                summaries={summaries}
+                totalMarketPending={dashboardMetrics.totalMarketPending}
+                todayGiven={dashboardMetrics.todayGiven}
+                todayCollections={dashboardMetrics.todayCollections}
+                filter={customerFilter}
+                selectedCustomerId={isMdUp ? selectedCustomerId : null}
+                isLoading={isLedgerLoading}
+                syncState={syncState}
+                onSyncRetry={() => {
+                  void runSync();
+                }}
+                onFilterChange={setCustomerFilter}
+                onSelectCustomer={(id) => setSelectedCustomerId(id)}
+                onAddEntryForCustomer={(id) => openAddTransaction(id, 'gave')}
+                onAddFirstCustomer={openAddCustomer}
+              />
+
+              {/* Desktop (1024px+) right-hand split pane */}
+              <aside className="hidden lg:sticky lg:top-[76px] lg:block lg:max-h-[calc(100vh-92px)] lg:overflow-y-auto">
+                {selectedSummary ? (
+                  renderDetailContent(selectedSummary)
+                ) : (
+                  <div
+                    className="flex min-h-80 flex-col items-center justify-center rounded-3xl p-8 text-center"
+                    style={{
+                      backgroundColor: 'var(--bg-card)',
+                      border: '1px solid var(--border-subtle)'
+                    }}
+                  >
+                    <div
+                      className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl"
+                      style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--primary)' }}
+                    >
+                      <BookOpen className="h-7 w-7" aria-hidden="true" />
+                    </div>
+                    <p className="max-w-sm text-base font-bold" style={{ color: 'var(--text-muted)' }}>
+                      {t('customers.selectToView')}
+                    </p>
+                  </div>
+                )}
+              </aside>
+            </div>
+          ) : activeTab === 'dashboard' ? (
+            <div className="mx-auto max-w-2xl">
+              <DashboardPage
+                metrics={dashboardMetrics}
+                overdueDaysThreshold={settings.overdueDays}
+                onSelectCustomer={(id) => {
+                  setSelectedCustomerId(id);
+                  setActiveTab('customers');
+                }}
+                onViewOverdue={() => {
+                  setCustomerFilter('overdue');
+                  setActiveTab('customers');
+                }}
+              />
+            </div>
+          ) : (
+            <div className="mx-auto max-w-2xl">
+              <SettingsPage
+                settings={settings}
+                shop={shop}
+                syncState={syncState}
+                hasPendingChanges={hasPendingChanges}
+                onSaveShopProfile={async (data) => {
+                  await ledgerRepo.updateShopProfile(shop.id, data);
+                  scheduleSync();
+                }}
+                onLanguageChange={handleLanguageChange}
+                onThemeChange={async (theme) => {
+                  await ledgerRepo.updateSettings({ theme });
+                }}
+                onOverdueDaysChange={async (overdueDays) => {
+                  await ledgerRepo.updateShopProfile(shop.id, { overdueDays });
+                  scheduleSync();
+                }}
+                onSavePinHash={async (pinHash) => {
+                  await ledgerRepo.updateSettings({ pinHash });
+                }}
+                onSaveTtsSettings={async (patch) => {
+                  await ledgerRepo.updateSettings(patch);
+                }}
+                onSyncNow={runSync}
+                onExportBackup={() => ledgerRepo.exportBackup(shop.id)}
+                onImportBackup={async (payload) => {
+                  const res = await ledgerRepo.importBackup(shop.id, payload);
+                  scheduleSync();
+                  return res;
+                }}
+                onOpenDownload={() => navigateTo('/download')}
+                onSignOut={async () => {
+                  if (supabase) {
+                    try {
+                      await supabase.auth.signOut();
+                    } catch {
+                      // Ignore network errors when signing out locally
+                    }
+                  }
+                  setSelectedCustomerId(null);
+                  setActiveTab('customers');
+                  await ledgerRepo.clearLocalUserData();
+                  setOwnerId(null);
+                  setPinVerified(true);
+                }}
+              />
+            </div>
+          )}
+        </main>
+      </div>
+
+      {/* Tablet (768px - 1023px) slide-over detail panel */}
+      {isMdUp && selectedSummary && activeTab === 'customers' && (
+        <div
+          className="fixed inset-0 z-40 flex justify-end bg-black/45 lg:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label={selectedSummary.customer.name}
+        >
+          <div className="flex-1" onClick={() => setSelectedCustomerId(null)} aria-hidden="true" />
+          <div
+            className="h-full w-full max-w-md overflow-y-auto p-4 shadow-2xl"
+            style={{ backgroundColor: 'var(--bg-app)', color: 'var(--text-main)' }}
+          >
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <h2 className="truncate text-lg font-extrabold">{selectedSummary.customer.name}</h2>
+              <button
+                type="button"
+                onClick={() => setSelectedCustomerId(null)}
+                aria-label={t('actions.close')}
+                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl"
+                style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-subtle)' }}
+              >
+                <X className="h-6 w-6" />
+              </button>
+            </div>
+            {renderDetailContent(selectedSummary)}
+          </div>
+        </div>
+      )}
+
+      {!showingMobileDetail && (
         <>
           {activeTab !== 'rush' && (
             <QuickAddFab
@@ -699,32 +939,37 @@ export function App() {
         editingTransaction={editingTx}
         onSave={async (data) => {
           if (editingTx) {
+            const prevSnapshot = { ...editingTx };
             await ledgerRepo.updateTransaction(editingTx.id, {
               type: data.type,
               amount: data.amount,
               date: data.date,
               note: data.note
             });
+            const custName =
+              customers.find((c) => c.id === data.customerId)?.name ?? '';
+            showToastWithUndo(
+              buildVisualSaveToast(data.type, data.amount, custName, t),
+              { kind: 'edit', prev: prevSnapshot }
+            );
           } else {
             const custSummary = summaries.find((s) => s.customer.id === data.customerId);
-            // Trigger speech synchronously within the Save button click gesture
-            const narration =
-              custSummary && activeTab !== 'rush'
-                ? announceNewTransaction(
-                    custSummary.customer.name,
-                    data.type,
-                    data.amount,
-                    custSummary.pending
-                  )
-                : Promise.resolve();
-            await ledgerRepo.addTransaction({
+            const created = await ledgerRepo.addTransaction({
               shopId: shop.id,
               ...data
             });
+            const undo: UndoableAction = { kind: 'create', tx: created };
             if (activeTab === 'rush') {
               void playEntryChime();
-            } else {
-              void narration;
+              showToastWithUndo(t('transaction.rushSaved'), undo);
+            } else if (custSummary) {
+              void announceNewTransaction(
+                custSummary.customer.name,
+                data.type,
+                data.amount,
+                custSummary.pending,
+                undo
+              );
             }
           }
           scheduleSync();
@@ -766,10 +1011,6 @@ export function App() {
           const previousPending =
             summaries.find((s) => s.customer.id === targetCustomerId)?.pending ?? 0;
 
-          const narration = targetCustomerName && activeTab !== 'rush'
-            ? announceNewTransaction(targetCustomerName, draft.type, draft.amount, previousPending)
-            : Promise.resolve();
-
           if (!targetCustomerId && draft.newCustomerName) {
             const created = await ledgerRepo.addCustomer({
               shopId: shop.id,
@@ -778,7 +1019,7 @@ export function App() {
             targetCustomerId = created.id;
           }
           if (!targetCustomerId) return;
-          await ledgerRepo.addTransaction({
+          const createdTx = await ledgerRepo.addTransaction({
             shopId: shop.id,
             customerId: targetCustomerId,
             type: draft.type,
@@ -786,12 +1027,22 @@ export function App() {
             date: draft.date,
             note: draft.note
           });
+          const undo: UndoableAction = { kind: 'create', tx: createdTx };
           if (activeTab === 'rush') {
             await playEntryChime();
-          } else {
-            void narration;
+            showToastWithUndo(t('transaction.rushSaved'), undo);
+          } else if (targetCustomerName) {
+            void announceNewTransaction(
+              targetCustomerName,
+              draft.type,
+              draft.amount,
+              previousPending,
+              undo
+            );
           }
-          if (activeTab !== 'rush') {
+          if (activeTab !== 'rush' && !isMdUp) {
+            setSelectedCustomerId(targetCustomerId);
+          } else if (activeTab !== 'rush') {
             setSelectedCustomerId(targetCustomerId);
           }
           scheduleSync();
@@ -803,7 +1054,25 @@ export function App() {
           setVoiceFixedCustomerId(null);
         }}
       />
-    </div>
+        </div>
+      );
+    }
+  }
+
+  return (
+    <>
+      {screenContent}
+      {settingsReady && !splashDone && (
+        <SplashScreen
+          exiting={splashExiting}
+          errorMessage={startupError}
+          onRetry={() => {
+            setStartupError(null);
+            setStartupAttempt((n) => n + 1);
+          }}
+        />
+      )}
+    </>
   );
 }
 

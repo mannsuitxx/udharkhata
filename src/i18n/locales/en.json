@@ -3,7 +3,8 @@
   "tagline": "Simple shop udhaar book",
   "splash": {
     "developedBy": "Developed by Autocept Team",
-    "loading": "Loading your khata..."
+    "loading": "Loading your khata...",
+    "startupError": "Could not start the app. Please try again."
   },
   "nav": {
     "customers": "Customers",
@@ -30,7 +31,10 @@
     "comingSoon": "Coming soon",
     "call": "Call",
     "close": "Close",
-    "clear": "Clear"
+    "clear": "Clear",
+    "undo": "Undo",
+    "undone": "Entry undone",
+    "retry": "Retry"
   },
   "status": {
     "pending": "Pending",
@@ -59,7 +63,24 @@
     "deleteCustomerConfirm": "Delete {{name}} and all their entries? This cannot be undone.",
     "nameRequired": "Please enter a name",
     "selectCustomer": "Select Customer",
-    "createNewWithName": "Add new customer \"{{name}}\""
+    "createNewWithName": "Add new customer \"{{name}}\"",
+    "todayGiven": "Today gave",
+    "todayGot": "Today got",
+    "addEntry": "Add entry",
+    "lastTx": "Last: {{date}}",
+    "daysPending": "{{days}}d due",
+    "dueToday": "Due today",
+    "noEntriesShort": "No entries yet",
+    "clearFilters": "Clear filters",
+    "sortLabel": "Sort customers",
+    "sortHighestDue": "Highest due",
+    "sortOldestDue": "Oldest due",
+    "sortRecent": "Recent activity",
+    "sortName": "Name (A–Z)",
+    "selectToView": "Select a customer to view their ledger and send WhatsApp reminders",
+    "dueTag": "Due",
+    "settledTag": "Settled",
+    "advanceTag": "Advance"
   },
   "transaction": {
     "amount": "Amount (₹)",
@@ -193,7 +214,10 @@
     "synced": "Synced",
     "pending": "Pending",
     "offline": "Offline",
-    "syncing": "Syncing..."
+    "syncing": "Syncing...",
+    "failed": "Failed",
+    "failedBanner": "Sync failed. Your entries are safe on this phone.",
+    "offlineBanner": "You are offline. Entries are saved on this phone and will sync automatically."
   },
   "tts": {
     "gaveMessage": "{{amount}} rupees added to {{name}}'s khata successfully",

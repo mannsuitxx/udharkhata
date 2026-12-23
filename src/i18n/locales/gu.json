@@ -3,7 +3,8 @@
   "tagline": "દુકાનનું સરળ ઉધાર ખાતું",
   "splash": {
     "developedBy": "Autocept ટીમ દ્વારા વિકસિત",
-    "loading": "તમારું ખાતું લોડ થઈ રહ્યું છે..."
+    "loading": "તમારું ખાતું લોડ થઈ રહ્યું છે...",
+    "startupError": "એપ શરૂ થઈ શકી નથી. કૃપા કરીને ફરી પ્રયાસ કરો."
   },
   "nav": {
     "customers": "ગ્રાહકો",
@@ -30,7 +31,10 @@
     "comingSoon": "ટૂંક સમયમાં",
     "call": "કૉલ કરો",
     "close": "બંધ કરો",
-    "clear": "સાફ કરો"
+    "clear": "સાફ કરો",
+    "undo": "પાછું લો",
+    "undone": "એન્ટ્રી રદ કરી",
+    "retry": "ફરી પ્રયાસ"
   },
   "status": {
     "pending": "બાકી",
@@ -59,7 +63,24 @@
     "deleteCustomerConfirm": "{{name}} અને તેમની બધી એન્ટ્રી કાઢી નાખવી છે? આ પાછું નહીં આવે.",
     "nameRequired": "મહેરબાની કરીને નામ લખો",
     "selectCustomer": "ગ્રાહક પસંદ કરો",
-    "createNewWithName": "નવો ગ્રાહક ઉમેરો \"{{name}}\""
+    "createNewWithName": "નવો ગ્રાહક ઉમેરો \"{{name}}\"",
+    "todayGiven": "આજે આપ્યા",
+    "todayGot": "આજે મળ્યા",
+    "addEntry": "એન્ટ્રી",
+    "lastTx": "છેલ્લે: {{date}}",
+    "daysPending": "{{days}} દિવસ બાકી",
+    "dueToday": "આજનું બાકી",
+    "noEntriesShort": "હજુ કોઈ એન્ટ્રી નથી",
+    "clearFilters": "ફિલ્ટર સાફ કરો",
+    "sortLabel": "ક્રમ બદલો",
+    "sortHighestDue": "સૌથી વધુ બાકી",
+    "sortOldestDue": "સૌથી જૂનું બાકી",
+    "sortRecent": "તાજેતરની લેવડદેવડ",
+    "sortName": "નામ મુજબ",
+    "selectToView": "ખાતું જોવા અને WhatsApp યાદ અપાવવા ગ્રાહક પસંદ કરો",
+    "dueTag": "બાકી",
+    "settledTag": "પૂરું",
+    "advanceTag": "જમા"
   },
   "transaction": {
     "amount": "રકમ (₹)",
@@ -193,7 +214,10 @@
     "synced": "સિંક થયું",
     "pending": "બાકી",
     "offline": "ઓફલાઇન",
-    "syncing": "સિંક થાય છે..."
+    "syncing": "સિંક થાય છે...",
+    "failed": "નિષ્ફળ",
+    "failedBanner": "સિંક થઈ શક્યું નથી. તમારી એન્ટ્રી ફોનમાં સુરક્ષિત છે.",
+    "offlineBanner": "તમે ઓફલાઇન છો. એન્ટ્રી ફોનમાં સાચવાઈ છે અને નેટ આવ્યે સિંક થશે."
   },
   "tts": {
     "gaveMessage": "{{name}} ના ખાતામાં {{amount}} રૂપિયા સફળતાપૂર્વક ઉમેરાયા",
