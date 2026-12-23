@@ -1,7 +1,7 @@
-import { BarChart3, Settings, Users } from 'lucide-react';
+import { BarChart3, Settings, Users, Zap } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-export type NavTab = 'customers' | 'dashboard' | 'settings';
+export type NavTab = 'customers' | 'rush' | 'dashboard' | 'settings';
 
 interface BottomNavProps {
   activeTab: NavTab;
@@ -19,6 +19,7 @@ export function BottomNav({ activeTab, overdueCount, onChange }: BottomNavProps)
     badge?: number;
   }> = [
     { id: 'customers', label: t('nav.customers'), icon: Users },
+    { id: 'rush', label: t('nav.rushMode'), icon: Zap },
     {
       id: 'dashboard',
       label: t('nav.dashboard'),
@@ -38,7 +39,7 @@ export function BottomNav({ activeTab, overdueCount, onChange }: BottomNavProps)
       }}
       aria-label="Main navigation"
     >
-      <div className="mx-auto grid max-w-lg grid-cols-3">
+      <div className="mx-auto grid max-w-lg grid-cols-4">
         {items.map((item) => {
           const Icon = item.icon;
           const active = activeTab === item.id;

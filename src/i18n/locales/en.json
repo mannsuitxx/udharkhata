@@ -1,8 +1,13 @@
 {
   "appName": "Udhaar Khata",
   "tagline": "Simple shop udhaar book",
+  "splash": {
+    "developedBy": "Developed by Autocept Team",
+    "loading": "Loading your khata..."
+  },
   "nav": {
     "customers": "Customers",
+    "rushMode": "Rush Mode",
     "dashboard": "Summary",
     "settings": "Settings"
   },
@@ -69,10 +74,22 @@
     "noEntries": "No entries yet. Tap Gave or Received above.",
     "amountRequired": "Please enter an amount greater than 0",
     "today": "Today",
-    "yesterday": "Yesterday"
+    "yesterday": "Yesterday",
+    "quickAmounts": "Quick amounts",
+    "rushSaved": "Saved. Ready for the next entry.",
+    "saveNext": "Save & Next",
+    "rushHint": "Uses today's date. Customer and entry type stay selected for the next save.",
+    "rushNoCustomers": "Add a customer first to start a quick entry.",
+    "rushSaveError": "Couldn't save the entry. Please try again.",
+    "rushSaving": "Saving..."
   },
   "voice": {
     "title": "Speak Entry",
+    "rushTitle": "Rush Mode Voice Entry",
+    "rushListening": "Listening continuously. Say the customer, amount, and gave or received.",
+    "stopAndReview": "Stop listening and review entry",
+    "confirmListenNext": "Confirm & Listen Next",
+    "saveError": "Couldn't save this entry. Please review and try again.",
     "tapToSpeak": "Tap mic and speak",
     "listening": "Listening... speak now",
     "example": "Example: \"Ramesh bhai 500 rupiya\"",

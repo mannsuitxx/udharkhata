@@ -1,5 +1,5 @@
 import i18next from 'i18next';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import en from '../../i18n/locales/en.json';
 import gu from '../../i18n/locales/gu.json';
 import hi from '../../i18n/locales/hi.json';
@@ -9,7 +9,7 @@ import {
   buildVisualSaveToast,
   transliterateToLatin
 } from '../confirmation';
-import { selectVoiceForLanguage } from '../speak';
+import { selectVoiceForLanguage, speakWithVoiceSelection } from '../speak';
 
 const i18nInstance = i18next.createInstance();
 
@@ -151,5 +151,52 @@ describe('selectVoiceForLanguage', () => {
     expect(selectVoiceForLanguage('gu', voices).lang).toBe('hi-IN');
     expect(selectVoiceForLanguage('gu', [mkVoice('gu_IN', false, 'Android GU')]).tier).toBe('exact');
     expect(selectVoiceForLanguage('gu', []).tier).toBe('none');
+  });
+});
+
+describe('speakWithVoiceSelection', () => {
+  it('calls onEnd when the speech utterance finishes', async () => {
+    class MockUtterance {
+      lang = '';
+      voice: SpeechSynthesisVoice | null = null;
+      rate = 1;
+      volume = 1;
+      onerror: ((event: SpeechSynthesisErrorEvent) => void) | null = null;
+      onend: ((event: SpeechSynthesisEvent) => void) | null = null;
+
+      constructor(readonly text: string) {}
+    }
+
+    const utterances: MockUtterance[] = [];
+    const speechSynthesis = {
+      paused: false,
+      speaking: false,
+      pending: false,
+      getVoices: () => [
+        {
+          lang: 'en-US',
+          name: 'Local English',
+          default: true,
+          localService: true,
+          voiceURI: 'local-en'
+        } as SpeechSynthesisVoice
+      ],
+      speak: (utterance: MockUtterance) => utterances.push(utterance),
+      cancel: () => {},
+      resume: () => {}
+    };
+    const onEnd = vi.fn();
+
+    vi.stubGlobal('window', { speechSynthesis });
+    vi.stubGlobal('SpeechSynthesisUtterance', MockUtterance);
+
+    try {
+      await speakWithVoiceSelection('en', () => 'Entry saved', { onEnd });
+      expect(utterances).toHaveLength(1);
+      utterances[0].onend?.({} as SpeechSynthesisEvent);
+      expect(onEnd).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

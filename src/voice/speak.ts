@@ -4,6 +4,7 @@ export interface SpeakOptions {
   rate?: number;
   volume?: number;
   onError?: (reason: string) => void;
+  onEnd?: () => void;
 }
 
 export type VoiceMatchTier = 'exact' | 'family' | 'fallback' | 'none';
@@ -156,7 +157,7 @@ function dispatchUtterance(
   voices: SpeechSynthesisVoice[],
   rate: number,
   volume: number,
-  onError?: (reason: string) => void
+  options: Pick<SpeakOptions, 'onError' | 'onEnd'> = {}
 ): VoiceMatchTier {
   const synth = window.speechSynthesis;
   const selection = selectVoiceForLanguage(langCode, voices);
@@ -180,8 +181,9 @@ function dispatchUtterance(
           return;
         }
       }
-      onError?.(ev.error || 'synthesis-failed');
+      options.onError?.(ev.error || 'synthesis-failed');
     };
+    utterance.onend = () => options.onEnd?.();
 
     // Unstick paused Chromium speechSynthesis queues before speaking
     if (synth.paused) {
@@ -228,7 +230,7 @@ export function speakWithVoiceSelection(
       const sel = selectVoiceForLanguage(langCode, loaded);
       const text = buildText(sel);
       if (!text.trim()) return Promise.resolve('none');
-      const tier = dispatchUtterance(text, langCode, loaded, rate, volume, options.onError);
+      const tier = dispatchUtterance(text, langCode, loaded, rate, volume, options);
       return Promise.resolve(tier);
     }
 
@@ -237,7 +239,7 @@ export function speakWithVoiceSelection(
         const sel = selectVoiceForLanguage(langCode, voices);
         const text = buildText(sel);
         if (!text.trim()) return 'none';
-        return dispatchUtterance(text, langCode, voices, rate, volume, options.onError);
+        return dispatchUtterance(text, langCode, voices, rate, volume, options);
       } catch (err) {
         console.warn('[TTS] Speech failed:', err);
         return 'none';

@@ -8,6 +8,7 @@ import { BottomNav, type NavTab } from './components/BottomNav';
 import { CustomerModal } from './components/CustomerModal';
 import { PinLockScreen } from './components/PinLockScreen';
 import { QuickAddFab } from './components/QuickAddFab';
+import { SplashScreen } from './components/SplashScreen';
 import { TopBar } from './components/TopBar';
 import { TransactionModal } from './components/TransactionModal';
 import { VoiceEntryModal } from './components/VoiceEntryModal';
@@ -23,6 +24,7 @@ import { DashboardPage } from './pages/DashboardPage';
 import { DownloadPage } from './pages/DownloadPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { ShopSetupPage } from './pages/ShopSetupPage';
+import { RushModePage } from './pages/RushModePage';
 import type { AppSyncState, Customer, ShopProfile, Transaction, TransactionType } from './types/ledger';
 import { computeCustomerSummary, computeDashboardMetrics } from './utils/ledgerMath';
 import { isRunningInsideApp } from './utils/platform';
@@ -30,12 +32,14 @@ import {
   buildSpokenConfirmationText,
   buildVisualSaveToast
 } from './voice/confirmation';
-import { speakWithVoiceSelection } from './voice/speak';
+import { playEntryChime } from './voice/playEntryChime';
+import { isSpeechSynthesisSupported, speakWithVoiceSelection } from './voice/speak';
 
 export function App() {
   const { i18n, t } = useTranslation();
 
   const [ready, setReady] = useState(false);
+  const [splashMinimumElapsed, setSplashMinimumElapsed] = useState(false);
   const [ownerId, setOwnerId] = useState<string | null>(null);
   const [pinVerified, setPinVerified] = useState(false);
   const [isOnline, setIsOnline] = useState(
@@ -66,6 +70,11 @@ export function App() {
   const [offlineBanner, setOfflineBanner] = useState<string | null>(null);
   const [saveToast, setSaveToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSplashMinimumElapsed(true), 5000);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   // Handle Capacitor deep-link callback after Google OAuth / Magic Link in Chrome Custom Tabs
   useEffect(() => {
@@ -385,33 +394,48 @@ export function App() {
 
       const ttsEnabled = settings.ttsEnabled ?? true;
       const ttsVolume = settings.ttsVolume ?? 1;
-      if (!ttsEnabled || ttsVolume <= 0) {
-        return;
+      if (!ttsEnabled || ttsVolume <= 0 || !isSpeechSynthesisSupported()) {
+        return Promise.resolve();
       }
 
       const lang = (i18n.language || settings.language || 'gu') as AppLanguage;
-      void speakWithVoiceSelection(
-        lang,
-        (sel) => {
-          // If no native voice exists for gu/hi/mr, speak the selected language phonetically
-          const usePhoneticFallback =
-            lang !== 'en' && (sel.tier === 'fallback' || sel.tier === 'none');
+      return new Promise<void>((resolve) => {
+        let finished = false;
+        const finish = () => {
+          if (finished) return;
+          finished = true;
+          window.clearTimeout(fallbackTimer);
+          resolve();
+        };
+        const fallbackTimer = window.setTimeout(finish, 15000);
 
-          return buildSpokenConfirmationText({
-            type,
-            amount,
-            customerName,
-            updatedPending,
-            includeBalance: settings.ttsSpeakBalance ?? true,
-            t,
-            usePhoneticFallback
-          });
-        },
-        {
-          rate: settings.ttsRate ?? 0.9,
-          volume: ttsVolume
-        }
-      );
+        void speakWithVoiceSelection(
+          lang,
+          (sel) => {
+            // If no native voice exists for gu/hi/mr, speak the selected language phonetically
+            const usePhoneticFallback =
+              lang !== 'en' && (sel.tier === 'fallback' || sel.tier === 'none');
+
+            return buildSpokenConfirmationText({
+              type,
+              amount,
+              customerName,
+              updatedPending,
+              includeBalance: settings.ttsSpeakBalance ?? true,
+              t,
+              usePhoneticFallback
+            });
+          },
+          {
+            rate: settings.ttsRate ?? 0.9,
+            volume: ttsVolume,
+            onEnd: () => {
+              void playEntryChime().finally(finish);
+            },
+            onError: finish
+          }
+        );
+      });
     },
     [
       i18n.language,
@@ -424,15 +448,8 @@ export function App() {
     ]
   );
 
-  if (!ready) {
-    return (
-      <div
-        className="flex min-h-screen items-center justify-center"
-        style={{ backgroundColor: 'var(--bg-app)', color: 'var(--text-main)' }}
-      >
-        <div className="h-10 w-10 animate-spin rounded-full border-4 border-[#0F766E] border-t-transparent" />
-      </div>
-    );
+  if (!ready || !splashMinimumElapsed) {
+    return <SplashScreen />;
   }
 
   // Public /download route (web browser only; hidden inside the installed app)
@@ -489,7 +506,13 @@ export function App() {
   return (
     <div className="min-h-screen" style={{ backgroundColor: 'var(--bg-app)', color: 'var(--text-main)' }}>
       <TopBar
-        title={showingDetail ? selectedSummary.customer.name : shop.shopName}
+        title={
+          showingDetail
+            ? selectedSummary.customer.name
+            : activeTab === 'rush'
+              ? t('nav.rushMode')
+              : shop.shopName
+        }
         subtitle={showingDetail ? undefined : shop.ownerName}
         showBack={showingDetail}
         onBack={() => setSelectedCustomerId(null)}
@@ -538,6 +561,20 @@ export function App() {
               setSelectedCustomerId(null);
               await ledgerRepo.deleteCustomer(id);
               scheduleSync();
+            }}
+          />
+        ) : activeTab === 'rush' ? (
+          <RushModePage
+            customers={customers}
+            onAddCustomer={openAddCustomer}
+            onSpeakEntry={() => openVoiceEntry(null)}
+            onSave={async (data) => {
+              await ledgerRepo.addTransaction({
+                shopId: shop.id,
+                ...data
+              });
+              scheduleSync();
+              void playEntryChime();
             }}
           />
         ) : activeTab === 'customers' ? (
@@ -611,11 +648,13 @@ export function App() {
 
       {!showingDetail && (
         <>
-          <QuickAddFab
-            onAddCustomer={openAddCustomer}
-            onAddEntry={() => openAddTransaction(null, 'gave')}
-            onVoiceEntry={() => openVoiceEntry(null)}
-          />
+          {activeTab !== 'rush' && (
+            <QuickAddFab
+              onAddCustomer={openAddCustomer}
+              onAddEntry={() => openAddTransaction(null, 'gave')}
+              onVoiceEntry={() => openVoiceEntry(null)}
+            />
+          )}
 
           <BottomNav
             activeTab={activeTab}
@@ -640,7 +679,9 @@ export function App() {
               shopId: shop.id,
               ...data
             });
-            setSelectedCustomerId(created.id);
+            if (activeTab !== 'rush') {
+              setSelectedCustomerId(created.id);
+            }
           }
           scheduleSync();
         }}
@@ -667,18 +708,24 @@ export function App() {
           } else {
             const custSummary = summaries.find((s) => s.customer.id === data.customerId);
             // Trigger speech synchronously within the Save button click gesture
-            if (custSummary) {
-              announceNewTransaction(
-                custSummary.customer.name,
-                data.type,
-                data.amount,
-                custSummary.pending
-              );
-            }
+            const narration =
+              custSummary && activeTab !== 'rush'
+                ? announceNewTransaction(
+                    custSummary.customer.name,
+                    data.type,
+                    data.amount,
+                    custSummary.pending
+                  )
+                : Promise.resolve();
             await ledgerRepo.addTransaction({
               shopId: shop.id,
               ...data
             });
+            if (activeTab === 'rush') {
+              void playEntryChime();
+            } else {
+              void narration;
+            }
           }
           scheduleSync();
         }}
@@ -703,6 +750,7 @@ export function App() {
         open={voiceModalOpen}
         customers={customers}
         fixedCustomerId={voiceFixedCustomerId}
+        rushMode={activeTab === 'rush'}
         onCreateCustomer={async (name) => {
           const created = await ledgerRepo.addCustomer({
             shopId: shop.id,
@@ -718,10 +766,9 @@ export function App() {
           const previousPending =
             summaries.find((s) => s.customer.id === targetCustomerId)?.pending ?? 0;
 
-          // Trigger speech synchronously within the Save button click gesture
-          if (targetCustomerName) {
-            announceNewTransaction(targetCustomerName, draft.type, draft.amount, previousPending);
-          }
+          const narration = targetCustomerName && activeTab !== 'rush'
+            ? announceNewTransaction(targetCustomerName, draft.type, draft.amount, previousPending)
+            : Promise.resolve();
 
           if (!targetCustomerId && draft.newCustomerName) {
             const created = await ledgerRepo.addCustomer({
@@ -739,8 +786,16 @@ export function App() {
             date: draft.date,
             note: draft.note
           });
-          setSelectedCustomerId(targetCustomerId);
+          if (activeTab === 'rush') {
+            await playEntryChime();
+          } else {
+            void narration;
+          }
+          if (activeTab !== 'rush') {
+            setSelectedCustomerId(targetCustomerId);
+          }
           scheduleSync();
+          return targetCustomerId;
         }}
         onFallbackManual={(notice) => openAddTransaction(voiceFixedCustomerId, 'gave', notice ?? null)}
         onClose={() => {

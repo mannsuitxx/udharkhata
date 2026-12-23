@@ -21,7 +21,12 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icons/icon-192.png', 'icons/icon-512.png', 'icons/icon.svg'],
+      includeAssets: [
+        'audio/applepay.mp3',
+        'icons/icon-192.png',
+        'icons/icon-512.png',
+        'icons/icon.svg'
+      ],
       manifest: {
         name: 'Udhaar Khata',
         short_name: 'Udhaar Khata',

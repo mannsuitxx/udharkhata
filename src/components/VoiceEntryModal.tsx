@@ -5,6 +5,7 @@ import {
   Keyboard,
   Mic,
   MicOff,
+  Pencil,
   RefreshCw,
   RotateCcw,
   UserPlus,
@@ -14,7 +15,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getSpeechLang } from '../i18n';
 import type { Customer, TransactionType } from '../types/ledger';
-import { getTodayDateString } from '../utils/format';
+import { formatINR, getTodayDateString } from '../utils/format';
 import { SpeechRecognition } from '@capacitor-community/speech-recognition';
 import type { PluginListenerHandle } from '@capacitor/core';
 import {
@@ -34,6 +35,7 @@ interface VoiceEntryModalProps {
   open: boolean;
   customers: Customer[];
   fixedCustomerId?: string | null;
+  rushMode?: boolean;
   onCreateCustomer: (name: string) => Promise<Customer>;
   onSaveDraft: (draft: {
     customerId: string | null;
@@ -42,7 +44,7 @@ interface VoiceEntryModalProps {
     amount: number;
     note?: string;
     date: string;
-  }) => Promise<void>;
+  }) => Promise<string | void>;
   onFallbackManual: (notice?: string) => void;
   onClose: () => void;
 }
@@ -51,6 +53,7 @@ export function VoiceEntryModal({
   open,
   customers,
   fixedCustomerId = null,
+  rushMode = false,
   onCreateCustomer,
   onSaveDraft,
   onFallbackManual,
@@ -60,6 +63,7 @@ export function VoiceEntryModal({
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const nativeHandlesRef = useRef<PluginListenerHandle[]>([]);
   const nativeLatestTextRef = useRef('');
+  const finalizeTimerRef = useRef<number | null>(null);
   const wasOpenRef = useRef(false);
 
   const [supported] = useState(() => isSpeechRecognitionSupported());
@@ -82,9 +86,17 @@ export function VoiceEntryModal({
   const [note, setNote] = useState('');
   const [creatingCustomer, setCreatingCustomer] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [rushEditing, setRushEditing] = useState(false);
 
   // Ready-to-use initial prompt for an offline Whisper STT adapter
   const whisperInitialPrompt = useMemo(() => buildWhisperInitialPrompt(customers), [customers]);
+
+  const clearFinalizeTimer = () => {
+    if (finalizeTimerRef.current !== null) {
+      window.clearTimeout(finalizeTimerRef.current);
+      finalizeTimerRef.current = null;
+    }
+  };
 
   const cleanupNativeListeners = async () => {
     const handles = nativeHandlesRef.current;
@@ -99,6 +111,7 @@ export function VoiceEntryModal({
   };
 
   const stopListening = () => {
+    clearFinalizeTimer();
     if (isNativeSpeechPlatform()) {
       void SpeechRecognition.stop().catch(() => {});
       void cleanupNativeListeners();
@@ -130,7 +143,9 @@ export function VoiceEntryModal({
       setErrorMsg('');
       setCanRetry(false);
       setHasDraft(false);
-      setSelectedCustomerId(fixedCustomerId ?? '__new__');
+      setSelectedCustomerId(
+        fixedCustomerId ?? (rushMode ? customers[0]?.id ?? '__new__' : '__new__')
+      );
       setNewCustomerName('');
       setCloseMatches([]);
       setHasStrongMatch(false);
@@ -139,11 +154,13 @@ export function VoiceEntryModal({
       setNote('');
       setCreatingCustomer(false);
       setSaving(false);
+      setRushEditing(false);
+      startListening();
     } else if (!open && wasOpenRef.current) {
       stopListening();
     }
     wasOpenRef.current = open;
-  }, [open, customers.length, fixedCustomerId]);
+  }, [open, customers.length, fixedCustomerId, rushMode]);
 
   const applyTranscriptToDraft = (text: string) => {
     const parsed = parseVoiceTranscript(text, customers);
@@ -158,12 +175,19 @@ export function VoiceEntryModal({
     } else if (parsed.customerId) {
       setSelectedCustomerId(parsed.customerId);
       setNewCustomerName('');
+    } else if (rushMode && parsed.customerName.trim()) {
+      setSelectedCustomerId('__new__');
+      setNewCustomerName(parsed.customerName);
+    } else if (rushMode && customers.some((customer) => customer.id === selectedCustomerId)) {
+      setSelectedCustomerId(selectedCustomerId);
+      setNewCustomerName('');
     } else {
       setSelectedCustomerId('__new__');
       setNewCustomerName(parsed.customerName);
     }
     setErrorMsg('');
     setHasDraft(true);
+    setRushEditing(false);
   };
 
   const switchToTyping = (notice?: string) => {
@@ -173,6 +197,7 @@ export function VoiceEntryModal({
   };
 
   const startNativeListening = async () => {
+    clearFinalizeTimer();
     setErrorMsg('');
     setCanRetry(false);
     setTranscript('');
@@ -259,7 +284,8 @@ export function VoiceEntryModal({
     rec.lang = getSpeechLang(i18n.language);
     rec.interimResults = true;
     rec.maxAlternatives = 1;
-    rec.continuous = false;
+    rec.continuous = rushMode;
+    clearFinalizeTimer();
 
     let latestText = '';
     let hadError = false;
@@ -271,9 +297,26 @@ export function VoiceEntryModal({
       }
       latestText = full.trim();
       setTranscript(latestText);
+      if (rushMode) {
+        clearFinalizeTimer();
+        const lastResult = event.results[event.results.length - 1];
+        if (lastResult?.isFinal) {
+          finalizeTimerRef.current = window.setTimeout(() => {
+            finalizeTimerRef.current = null;
+            if (recognitionRef.current === rec) {
+              try {
+                rec.stop();
+              } catch {
+                // Recognition may have stopped already.
+              }
+            }
+          }, 1200);
+        }
+      }
     };
 
     rec.onerror = (event) => {
+      clearFinalizeTimer();
       hadError = true;
       setListening(false);
       console.error('[VoiceEntry] SpeechRecognition error:', event.error);
@@ -294,6 +337,7 @@ export function VoiceEntryModal({
     };
 
     rec.onend = () => {
+      clearFinalizeTimer();
       setListening(false);
       if (latestText) {
         applyTranscriptToDraft(latestText);
@@ -320,6 +364,8 @@ export function VoiceEntryModal({
   const parsedAmountNum = Number(amount);
   const isAmountMissing = !amount.trim() || !Number.isFinite(parsedAmountNum) || parsedAmountNum <= 0;
   const isCustomerUnmatched = !fixedCustomerId && selectedCustomerId === '__new__';
+  const selectedCustomerName =
+    customers.find((customer) => customer.id === selectedCustomerId)?.name ?? newCustomerName.trim();
 
   const handleCreateInlineCustomer = async () => {
     const trimmed = newCustomerName.trim();
@@ -353,7 +399,7 @@ export function VoiceEntryModal({
 
     setSaving(true);
     try {
-      await onSaveDraft({
+      const savedCustomerId = await onSaveDraft({
         customerId: selectedCustomerId === '__new__' ? null : selectedCustomerId,
         newCustomerName: selectedCustomerId === '__new__' ? newCustomerName.trim() : undefined,
         type,
@@ -361,7 +407,29 @@ export function VoiceEntryModal({
         note: note.trim() || undefined,
         date: getTodayDateString()
       });
-      onClose();
+      if (rushMode) {
+        const nextCustomerId =
+          savedCustomerId ??
+          (selectedCustomerId === '__new__' ? customers[0]?.id ?? '__new__' : selectedCustomerId);
+        setSelectedCustomerId(nextCustomerId);
+        setNewCustomerName('');
+        setCloseMatches([]);
+        setHasStrongMatch(false);
+        setType('gave');
+        setAmount('');
+        setNote('');
+        setTranscript('');
+        setErrorMsg('');
+        setCanRetry(false);
+        setHasDraft(false);
+        setRushEditing(false);
+        window.setTimeout(startListening, 0);
+      } else {
+        onClose();
+      }
+    } catch (error) {
+      console.error('[VoiceEntry] Failed to save voice entry:', error);
+      setErrorMsg(t('voice.saveError'));
     } finally {
       setSaving(false);
     }
@@ -384,7 +452,7 @@ export function VoiceEntryModal({
       >
         <div className="mb-4 flex items-center justify-between">
           <h2 id="voice-modal-title" className="text-xl font-bold">
-            {t('voice.title')}
+            {t(rushMode ? 'voice.rushTitle' : 'voice.title')}
           </h2>
           <button
             type="button"
@@ -438,7 +506,11 @@ export function VoiceEntryModal({
             <button
               type="button"
               onClick={listening ? stopListening : startListening}
-              aria-label={listening ? t('voice.stop') : t('voice.tapToSpeak')}
+              aria-label={
+                listening
+                  ? t(rushMode ? 'voice.stopAndReview' : 'voice.stop')
+                  : t('voice.tapToSpeak')
+              }
               className={`flex h-24 w-24 items-center justify-center rounded-full shadow-lg transition active:scale-95 ${
                 listening ? 'animate-pulse ring-8 ring-amber-400/35' : ''
               }`}
@@ -452,7 +524,9 @@ export function VoiceEntryModal({
 
             <div className="space-y-1">
               <p className="text-base font-bold">
-                {listening ? t('voice.listening') : t('voice.tapToSpeak')}
+                {listening
+                  ? t(rushMode ? 'voice.rushListening' : 'voice.listening')
+                  : t('voice.tapToSpeak')}
               </p>
               <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
                 {t('voice.example')}
@@ -519,6 +593,71 @@ export function VoiceEntryModal({
                 <span>{t('voice.typeInstead')}</span>
               </button>
             )}
+          </div>
+        ) : rushMode && !rushEditing ? (
+          <div className="space-y-4">
+            <p className="text-sm font-bold" style={{ color: 'var(--primary)' }}>
+              {t('voice.draftTitle')}
+            </p>
+            <div className="space-y-3 rounded-2xl p-4" style={{ backgroundColor: 'var(--bg-subtle)' }}>
+              <div>
+                <p className="text-xs font-bold" style={{ color: 'var(--text-muted)' }}>
+                  {t('voice.heard')}
+                </p>
+                <p className="mt-1 text-base font-semibold">{transcript}</p>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <p className="text-xs font-bold" style={{ color: 'var(--text-muted)' }}>
+                    {t('customers.selectCustomer')}
+                  </p>
+                  <p className="mt-1 font-bold">
+                    {selectedCustomerName || t('voice.missingCustomerHint')}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs font-bold" style={{ color: 'var(--text-muted)' }}>
+                    {t('transaction.amount')}
+                  </p>
+                  <p className="mt-1 font-bold" style={{ color: isAmountMissing ? 'var(--due)' : 'var(--text-main)' }}>
+                    {isAmountMissing ? t('voice.missingAmountHint') : formatINR(parsedAmountNum)}
+                  </p>
+                </div>
+              </div>
+              <p className="text-sm font-bold">
+                {t(type === 'gave' ? 'actions.gave' : 'actions.received')}
+              </p>
+            </div>
+
+            {errorMsg && (
+              <p role="alert" className="text-sm font-bold" style={{ color: 'var(--due)' }}>
+                {errorMsg}
+              </p>
+            )}
+
+            <div className="grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setErrorMsg('');
+                  setRushEditing(true);
+                }}
+                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl font-bold"
+                style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--text-main)' }}
+              >
+                <Pencil className="h-4 w-4" aria-hidden="true" />
+                {t('actions.edit')}
+              </button>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={handleConfirmSave}
+                className="min-h-12 rounded-xl font-bold shadow-sm disabled:opacity-60"
+                style={{ backgroundColor: 'var(--primary)', color: 'var(--primary-text)' }}
+              >
+                {saving ? t('transaction.rushSaving') : t('voice.confirmListenNext')}
+              </button>
+            </div>
           </div>
         ) : (
           <div className="space-y-4">
@@ -772,7 +911,7 @@ export function VoiceEntryModal({
                 className="min-h-12 flex-1 rounded-xl font-bold shadow-sm disabled:opacity-60"
                 style={{ backgroundColor: 'var(--primary)', color: 'var(--primary-text)' }}
               >
-                {t('actions.save')}
+                {t(rushMode ? 'voice.confirmListenNext' : 'actions.save')}
               </button>
             </div>
           </div>

@@ -9,6 +9,62 @@ const customers: Customer[] = [
   { id: 'c3', shopId: 'shop-1', name: 'Suresh Bhai', createdAt: 3, updatedAt: 3, syncStatus: 'synced' }
 ];
 
+const gujaratiAmountPhrases: Array<[number, string, string]> = [
+  [100, 'સો', 'So'],
+  [105, 'એકસો પાંચ', 'Ekso paanch'],
+  [110, 'એકસો દસ', 'Ekso das'],
+  [115, 'એકસો પંદર', 'Ekso pandar'],
+  [125, 'સવાસો', 'Savaso'],
+  [150, 'દોઢસો', 'Dodhso'],
+  [175, 'પોણાબસો', 'Ponabaso'],
+  [200, 'બસો', 'Baso'],
+  [225, 'સવાબસો', 'Savabaso'],
+  [250, 'અઢીસો', 'Adhiso'],
+  [275, 'પોણાત્રણસો', 'Ponatranaso'],
+  [300, 'ત્રણસો', 'Transo'],
+  [325, 'સવાત્રણસો', 'Savatranso'],
+  [350, 'સાડાત્રણસો', 'Sadatranaso'],
+  [375, 'પોણાચારસો', 'Ponacharso'],
+  [400, 'ચારસો', 'Charso'],
+  [425, 'સવાચારસો', 'Savacharso'],
+  [450, 'સાડાચારસો', 'Sadacharso'],
+  [475, 'પોણાપાંચસો', 'Ponapanchso'],
+  [500, 'પાંચસો', 'Panchso'],
+  [525, 'સવાપાંચસો', 'Savapanchso'],
+  [550, 'સાડાપાંચસો', 'Sadapanchso'],
+  [575, 'પોણાછસો', 'Ponachhaso'],
+  [600, 'છસો', 'Chhaso'],
+  [625, 'સવાછસો', 'Savachhaso'],
+  [650, 'સાડાછસો', 'Sadachhaso'],
+  [675, 'પોણાસાતસો', 'Ponasatso'],
+  [700, 'સાતસો', 'Satso'],
+  [725, 'સવાસાતસો', 'Savasatso'],
+  [750, 'સાડાસાતસો', 'Sadasatso'],
+  [775, 'પોણાઆઠસો', 'Ponaathso'],
+  [800, 'આઠસો', 'Aathso'],
+  [825, 'સવાઆઠસો', 'Savaaathso'],
+  [850, 'સાડાઆઠસો', 'Sadaaathso'],
+  [875, 'પોણાનવસો', 'Ponanavso'],
+  [900, 'નવસો', 'Navso'],
+  [925, 'સવાંનવસો', 'Savannavso'],
+  [950, 'સાડાનવસો', 'Sadanavso'],
+  [975, 'પોણાહજાર', 'Ponahajar'],
+  [1000, 'હજાર', 'Hajar']
+];
+
+const compoundGujaratiAmountPhrases: Array<[number, string, string]> = [
+  [2500, 'અઢી હજાર', 'Adhi hajar'],
+  [15500, 'સાડા પંદર હજાર', 'Sada pandar hajar'],
+  [15250, 'સવા પંદર હજાર', 'Sava pandar hajar'],
+  [14750, 'પોણા પંદર હજાર', 'Pona pandar hajar'],
+  [350, 'સાડા ત્રણ સો', 'Sada tran so'],
+  [325, 'સવા ત્રણ સો', 'Sava tran so'],
+  [275, 'પોણા ત્રણ સો', 'Pona tran so'],
+  [1250, 'સવા હજાર', 'Sava hajar'],
+  [750, 'પોણા હજાર', 'Pona hajar'],
+  [1500, 'દોઢ હજાર', 'Dodh hajar']
+];
+
 describe('parseVoiceTranscript', () => {
   it('parses "Ramesh bhai bus so rupya" (200, gave, Ramesh)', () => {
     const draft = parseVoiceTranscript('Ramesh bhai bus so rupya', customers);
@@ -58,6 +114,49 @@ describe('parseVoiceTranscript', () => {
     const cross = parseVoiceTranscript('Ramesh bhai 300 rupiya', gujaratiOnlyCustomers);
     expect(cross.amount).toBe('300');
     expect(cross.customerId).toBe('g1');
+  });
+
+  it('parses Gujarati amount phrases and their Roman pronunciations', () => {
+    for (const [amount, gujarati, pronunciation] of gujaratiAmountPhrases) {
+      const gujaratiDraft = parseVoiceTranscript(`રમેશભાઈ ${gujarati} રૂપિયા`, customers);
+      expect(gujaratiDraft.amount, gujarati).toBe(String(amount));
+      expect(gujaratiDraft.customerId, gujarati).toBe('c1');
+
+      const romanDraft = parseVoiceTranscript(`Ramesh bhai ${pronunciation} rupiya`, customers);
+      expect(romanDraft.amount, pronunciation).toBe(String(amount));
+      expect(romanDraft.customerId, pronunciation).toBe('c1');
+    }
+  });
+
+  it('applies fractional prefixes before numeric amounts without treating them as customer names', () => {
+    const phrases: Array<[number, string]> = [
+      [225, 'રમેશભાઈ સવા ₹200.'],
+      [225, 'Ramesh bhai sava ₹200'],
+      [225, 'Ramesh bhai sava 200'],
+      [125, 'Ramesh bhai sava 100'],
+      [175, 'રમેશભાઈ પોણા 200 રૂ.'],
+      [175, 'Ramesh bhai pona 200'],
+      [15250, 'Ramesh bhai sava 15,000'],
+      [14750, 'Ramesh bhai pona 15,000']
+    ];
+
+    for (const [amount, phrase] of phrases) {
+      const draft = parseVoiceTranscript(phrase, customers);
+      expect(draft.amount, phrase).toBe(String(amount));
+      expect(draft.customerId, phrase).toBe('c1');
+    }
+  });
+
+  it('combines Gujarati fractional prefixes with numbers and scales', () => {
+    for (const [amount, gujarati, pronunciation] of compoundGujaratiAmountPhrases) {
+      const gujaratiDraft = parseVoiceTranscript(`રમેશભાઈ ${gujarati} રૂપિયા`, customers);
+      expect(gujaratiDraft.amount, gujarati).toBe(String(amount));
+      expect(gujaratiDraft.customerId, gujarati).toBe('c1');
+
+      const romanDraft = parseVoiceTranscript(`Ramesh bhai ${pronunciation} rupiya`, customers);
+      expect(romanDraft.amount, pronunciation).toBe(String(amount));
+      expect(romanDraft.customerId, pronunciation).toBe('c1');
+    }
   });
 
   it('returns top 3 close matches when several customers are similar', () => {

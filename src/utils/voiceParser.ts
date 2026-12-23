@@ -214,20 +214,49 @@ const NUMBER_UNITS: Record<string, number> = {
   eighty: 80, assi: 80, ensi: 80, એંસી: 80, अस्सी: 80,
   ninety: 90, nabbe: 90, nevu: 90, નેવું: 90, नब्बे: 90,
   // Common compound words (Gujarati / Hindi)
+  ekso: 100, એકસો: 100,
+  savaso: 125, સવાસો: 125,
+  dedhso: 150, dodhso: 150, દોઢસો: 150, ડેઢસો: 150,
+  ponabaso: 175, પોણાબસો: 175,
   baso: 200, basso: 200, besso: 200, બસો: 200,
+  savabaso: 225, સવાબસો: 225,
+  adhiso: 250, અઢીસો: 250,
+  ponatranaso: 275, પોણાત્રણસો: 275,
   transo: 300, ત્રણસો: 300,
+  savatranso: 325, સવાત્રણસો: 325,
+  sadatranaso: 350, સાડાત્રણસો: 350,
+  ponacharso: 375, પોણાચારસો: 375,
   charso: 400, ચારસો: 400,
+  savacharso: 425, સવાચારસો: 425,
+  sadacharso: 450, સાડાચારસો: 450,
+  ponapanchso: 475, પોણાપાંચસો: 475,
   panchso: 500, paanchso: 500, પાંચસો: 500,
+  savapanchso: 525, સવાપાંચસો: 525,
+  sadapanchso: 550, સાડાપાંચસો: 550,
+  ponachhaso: 575, પોણાછસો: 575,
   chhaso: 600, chhasso: 600, છસો: 600, છસ્સો: 600,
+  savachhaso: 625, સવાછસો: 625,
+  sadachhaso: 650, સાડાછસો: 650,
+  ponasatso: 675, પોણાસાતસો: 675,
   satso: 700, saatso: 700, સાતસો: 700,
+  savasatso: 725, સવાસાતસો: 725,
+  sadasatso: 750, સાડાસાતસો: 750,
+  ponaathso: 775, પોણાઆઠસો: 775,
   athso: 800, aathso: 800, આઠસો: 800,
-  navso: 900, નવસો: 900
+  savaaathso: 825, સવાઆઠસો: 825,
+  sadaaathso: 850, સાડાઆઠસો: 850,
+  ponanavso: 875, પોણાનવસો: 875,
+  navso: 900, નવસો: 900,
+  savannavso: 925, સવાંનવસો: 925,
+  sadanavso: 950, સાડાનવસો: 950,
+  ponahajar: 975, પોણાહજાર: 975
 };
 
 const SAADE_WORDS = new Set(['saade', 'sade', 'saada', 'sada', 'સાડા', 'સાડે', 'साढ़े', 'साडे']);
 const DEDH_WORDS = new Set(['dedh', 'dodh', 'ડેઢ', 'દોઢ', 'डेढ़']);
 const DHAI_WORDS = new Set(['dhai', 'adhi', 'અઢી', 'ढाई']);
-const SAVA_WORDS = new Set(['sava', 'સવા', 'सवा']);
+const SAVA_WORDS = new Set(['sava', 'savaa', 'sawa', 'સવા', 'सवा']);
+const PONA_WORDS = new Set(['pona', 'pauna', 'paune', 'pouna', 'પોણા', 'પોણે', 'पौना', 'पौने']);
 
 const HUNDRED_WORDS = new Set(['hundred', 'sau', 'so', 'saw', 'sao', 'sow', 'સો', 'सौ', 'शंभर']);
 const THOUSAND_WORDS = new Set([
@@ -259,6 +288,7 @@ function isNumberTokenAt(tokens: string[], idx: number): boolean {
     DEDH_WORDS.has(t) ||
     DHAI_WORDS.has(t) ||
     SAVA_WORDS.has(t) ||
+    PONA_WORDS.has(t) ||
     isMultiplierWord(t)
   );
 }
@@ -294,8 +324,11 @@ function extractSpokenAmount(tokens: string[]): { amount: string; remainingToken
     if (SAADE_WORDS.has(t)) {
       const next = numTokens[i + 1];
       if (next && next in NUMBER_UNITS) {
-        current += NUMBER_UNITS[next] + 0.5;
+        const base = NUMBER_UNITS[next];
+        current += base + (base >= 100 ? 50 : 0.5);
         i++;
+      } else if (next && isMultiplierWord(next)) {
+        current += 1.5;
       } else {
         current += 0.5;
       }
@@ -304,7 +337,23 @@ function extractSpokenAmount(tokens: string[]): { amount: string; remainingToken
     } else if (DHAI_WORDS.has(t)) {
       current += 2.5;
     } else if (SAVA_WORDS.has(t)) {
-      current += 1.25;
+      const next = numTokens[i + 1];
+      if (next && next in NUMBER_UNITS) {
+        const base = NUMBER_UNITS[next];
+        current += base + (base >= 100 ? 25 : 0.25);
+        i++;
+      } else {
+        current += 1.25;
+      }
+    } else if (PONA_WORDS.has(t)) {
+      const next = numTokens[i + 1];
+      if (next && next in NUMBER_UNITS) {
+        const base = NUMBER_UNITS[next];
+        current += base - (base >= 100 ? 25 : 0.25);
+        i++;
+      } else {
+        current += 0.75;
+      }
     } else if (t in NUMBER_UNITS) {
       current += NUMBER_UNITS[t];
     } else if (HUNDRED_WORDS.has(t)) {
@@ -518,11 +567,30 @@ export function parseVoiceTranscript(transcript: string, customers: Customer[]):
   // 1. Try numeric digits first (supports e.g. "1200", "1,500", "500")
   const amountMatch = normalized.match(/(?:₹|rs\.?|inr)?\s*(\d[\d,]*(?:\.\d{1,2})?)/i);
   let amount = amountMatch ? amountMatch[1].replace(/,/g, '') : '';
+  let numericFractionalPrefix = '';
+  if (amountMatch) {
+    const precedingTokens = normalizeText(normalized.slice(0, amountMatch.index))
+      .split(' ')
+      .filter(Boolean);
+    const prefix = precedingTokens[precedingTokens.length - 1];
+    if (prefix && (SAVA_WORDS.has(prefix) || PONA_WORDS.has(prefix))) {
+      const base = Number(amount);
+      const quarterUnit = base >= 100000 ? 100000 : base >= 1000 ? 1000 : base >= 100 ? 100 : 1;
+      const adjustment = quarterUnit / 4;
+      const adjusted = SAVA_WORDS.has(prefix) ? base + adjustment : base - adjustment;
+      amount = String(Math.round(adjusted * 100) / 100);
+      numericFractionalPrefix = prefix;
+    }
+  }
 
   const withoutDigits = amountMatch ? normalized.replace(amountMatch[0], ' ') : normalized;
   let rawTokens = normalizeText(withoutDigits)
     .split(' ')
     .filter((t) => t.length > 0);
+  if (numericFractionalPrefix) {
+    const prefixIndex = rawTokens.lastIndexOf(numericFractionalPrefix);
+    if (prefixIndex !== -1) rawTokens.splice(prefixIndex, 1);
+  }
 
   // 2. If no digits found, parse spoken number words (including "bus so" -> 200, "saade teen sau" -> 350, "sau" -> 100)
   if (!amount) {
