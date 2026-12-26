@@ -3,7 +3,7 @@ import { Browser } from '@capacitor/browser';
 import { Capacitor } from '@capacitor/core';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { BookOpen, RotateCcw, X } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BottomNav, type NavTab } from './components/BottomNav';
 import { CustomerModal } from './components/CustomerModal';
@@ -22,20 +22,19 @@ import { isSupabaseConfigured, supabase } from './lib/supabase';
 import { AuthPage } from './pages/AuthPage';
 import { CustomerDetailPage } from './pages/CustomerDetailPage';
 import { CustomersPage, type CustomerFilter } from './pages/CustomersPage';
-import { DashboardPage } from './pages/DashboardPage';
-import { DownloadPage } from './pages/DownloadPage';
-import { RushModePage } from './pages/RushModePage';
-import { SettingsPage } from './pages/SettingsPage';
 import { ShopSetupPage } from './pages/ShopSetupPage';
 import type { AppSettings, AppSyncState, Customer, ShopProfile, Transaction, TransactionType } from './types/ledger';
-import { computeCustomerSummary, computeDashboardMetrics } from './utils/ledgerMath';
-import { isRunningInsideApp } from './utils/platform';
+import { useLedger } from './utils/useLedger';
 import {
   buildSpokenConfirmationText,
   buildVisualSaveToast
 } from './voice/confirmation';
 import { playEntryChime } from './voice/playEntryChime';
 import { isSpeechSynthesisSupported, speakWithVoiceSelection } from './voice/speak';
+
+const DashboardPage = lazy(() => import('./pages/DashboardPage').then(module => ({ default: module.DashboardPage })));
+const SettingsPage = lazy(() => import('./pages/SettingsPage').then(module => ({ default: module.SettingsPage })));
+const RushModePage = lazy(() => import('./pages/RushModePage').then(module => ({ default: module.RushModePage })));
 
 type UndoableAction =
   | { kind: 'create'; tx: Transaction }
@@ -49,7 +48,9 @@ function useIsTabletOrDesktop() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const mq = window.matchMedia('(min-width: 768px)');
-    const onChange = () => setMatches(mq.matches);
+    const onChange = () => {
+      if (!window.matchMedia('print').matches) setMatches(mq.matches);
+    };
     onChange();
     mq.addEventListener('change', onChange);
     return () => mq.removeEventListener('change', onChange);
@@ -79,9 +80,6 @@ export function App() {
   const syncTimerRef = useRef<number | null>(null);
 
   const [activeTab, setActiveTab] = useState<NavTab>('customers');
-  const [routePath, setRoutePath] = useState<string>(() =>
-    typeof window !== 'undefined' ? window.location.pathname : '/'
-  );
   const [customerFilter, setCustomerFilter] = useState<CustomerFilter>('all');
   const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
 
@@ -143,21 +141,6 @@ export function App() {
       active = false;
       void handlePromise.then((h) => h.remove());
     };
-  }, []);
-
-  const navigateTo = useCallback((path: string) => {
-    if (typeof window !== 'undefined' && window.location.pathname !== path) {
-      window.history.pushState({}, '', path);
-    }
-    setRoutePath(path);
-  }, []);
-
-  useEffect(() => {
-    const onPopState = () => {
-      setRoutePath(window.location.pathname);
-    };
-    window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
   // Track online/offline
@@ -413,26 +396,7 @@ export function App() {
     }
   }, [settingsRecord?.language, i18n]);
 
-  // Group transactions by customerId
-  const txByCustomer = useMemo(() => {
-    const map = new Map<string, Transaction[]>();
-    for (const tx of transactions) {
-      const list = map.get(tx.customerId);
-      if (list) list.push(tx);
-      else map.set(tx.customerId, [tx]);
-    }
-    return map;
-  }, [transactions]);
-
-  const summaries = useMemo(() => {
-    return customers.map((c) =>
-      computeCustomerSummary(c, txByCustomer.get(c.id) ?? [], settings.overdueDays)
-    );
-  }, [customers, txByCustomer, settings.overdueDays]);
-
-  const dashboardMetrics = useMemo(() => {
-    return computeDashboardMetrics(summaries, transactions);
-  }, [summaries, transactions]);
+  const { txByCustomer, summaries, dashboardMetrics } = useLedger(customers, transactions, settings.overdueDays);
 
   const selectedSummary = useMemo(() => {
     if (!selectedCustomerId) return null;
@@ -589,23 +553,16 @@ export function App() {
   let screenContent: React.ReactNode = null;
 
   if (isBootReady) {
-    if ((routePath === '/download' || routePath === '/download/') && !isRunningInsideApp()) {
-      screenContent = (
-        <DownloadPage
-          onLanguageChange={handleLanguageChange}
-          onOpenWebApp={() => navigateTo('/')}
-        />
-      );
-    } else if (!ownerId) {
+    if (!ownerId) {
       screenContent = (
         <AuthPage
           onLanguageChange={handleLanguageChange}
-          onOpenDownload={() => navigateTo('/download')}
         />
       );
     } else if (settings.pinHash && !pinVerified) {
       screenContent = (
         <PinLockScreen
+          biometric={settings.biometric}
           expectedPinHash={settings.pinHash}
           onUnlock={() => setPinVerified(true)}
         />
@@ -631,6 +588,10 @@ export function App() {
 
       const renderDetailContent = (summary: NonNullable<typeof selectedSummary>) => (
         <CustomerDetailPage
+          key={summary.customer.id}
+          shopName={shop.shopName}
+          sync={scheduleSync}
+          deleted={(rawTransactions ?? []).filter(tx => tx.deletedAt && tx.customerId === summary.customer.id)}
           summary={summary}
           transactions={txByCustomer.get(summary.customer.id) ?? []}
           onAddTransaction={(type) => openAddTransaction(summary.customer.id, type)}
@@ -729,6 +690,7 @@ export function App() {
           ) : activeTab === 'rush' ? (
             <div className="mx-auto max-w-xl">
               <RushModePage
+                summaries={summaries}
                 customers={customers}
                 onAddCustomer={openAddCustomer}
                 onSpeakEntry={() => openVoiceEntry(null)}
@@ -791,6 +753,8 @@ export function App() {
           ) : activeTab === 'dashboard' ? (
             <div className="mx-auto max-w-2xl">
               <DashboardPage
+                summaries={summaries}
+                rows={transactions}
                 metrics={dashboardMetrics}
                 overdueDaysThreshold={settings.overdueDays}
                 onSelectCustomer={(id) => {
@@ -806,6 +770,11 @@ export function App() {
           ) : (
             <div className="mx-auto max-w-2xl">
               <SettingsPage
+                onPayeeChange={async upiPayee => { await ledgerRepo.updateSettings({ upiPayee }); }}
+                onBiometric={async biometric => { await ledgerRepo.updateSettings({ biometric }); }}
+                onQrChange={async (image) => {
+                  await ledgerRepo.updateSettings({ upiQr: image ? { shopId: shop.id, image } : undefined });
+                }}
                 settings={settings}
                 shop={shop}
                 syncState={syncState}
@@ -823,7 +792,7 @@ export function App() {
                   scheduleSync();
                 }}
                 onSavePinHash={async (pinHash) => {
-                  await ledgerRepo.updateSettings({ pinHash });
+                  await ledgerRepo.updateSettings({ pinHash, biometric: false });
                 }}
                 onSaveTtsSettings={async (patch) => {
                   await ledgerRepo.updateSettings(patch);
@@ -835,8 +804,8 @@ export function App() {
                   scheduleSync();
                   return res;
                 }}
-                onOpenDownload={() => navigateTo('/download')}
                 onSignOut={async () => {
+                  if (hasPendingChanges) return;
                   if (supabase) {
                     try {
                       await supabase.auth.signOut();
@@ -932,6 +901,9 @@ export function App() {
       />
 
       <TransactionModal
+        payee={settings.upiPayee?.shopId === shop.id ? settings.upiPayee : undefined}
+        qr={settings.upiQr?.shopId === shop.id ? settings.upiQr.image : undefined}
+        summaries={summaries}
         open={txModalOpen}
         customers={customers}
         fixedCustomerId={txFixedCustomerId}
@@ -992,6 +964,9 @@ export function App() {
       />
 
       <VoiceEntryModal
+        summaries={summaries}
+        todayCollections={dashboardMetrics.todayCollections}
+        speakAnswers={settings.ttsEnabled}
         open={voiceModalOpen}
         customers={customers}
         fixedCustomerId={voiceFixedCustomerId}
@@ -1061,7 +1036,9 @@ export function App() {
 
   return (
     <>
-      {screenContent}
+      <Suspense fallback={<div className="p-6" role="status">{t('splash.loading')}</div>}>
+        {screenContent}
+      </Suspense>
       {settingsReady && !splashDone && (
         <SplashScreen
           exiting={splashExiting}

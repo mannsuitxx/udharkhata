@@ -1,3 +1,6 @@
+import { Plan } from '../components/Plan';
+import { Documents } from '../components/Documents';
+import { runningBalances } from '../utils/collections';
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -15,6 +18,9 @@ import type { CustomerSummary, Transaction, TransactionType } from '../types/led
 import { formatDisplayDate, formatINR } from '../utils/format';
 
 interface CustomerDetailPageProps {
+  shopName: string;
+  sync: () => void;
+  deleted: Transaction[];
   summary: CustomerSummary;
   transactions: Transaction[];
   onAddTransaction: (type: TransactionType) => void;
@@ -24,7 +30,7 @@ interface CustomerDetailPageProps {
 }
 
 export function CustomerDetailPage({
-  summary,
+  shopName, sync, deleted, summary,
   transactions,
   onAddTransaction,
   onEditTransaction,
@@ -42,6 +48,10 @@ export function CustomerDetailPage({
   }, [transactions]);
 
   const { customer } = summary;
+  const balances = useMemo(() => runningBalances(sortedTransactions), [sortedTransactions]);
+  const phone = customer.phone?.replace(/\D/g, '') ?? '';
+  const reminder = t('tools.reminder', { name: customer.name, shop: shopName, amount: formatINR(summary.pending) });
+  const documentProps = { shop: shopName, name: customer.name, rows: sortedTransactions, balances };
 
   return (
     <div className="space-y-4 pb-10">
@@ -117,36 +127,13 @@ export function CustomerDetailPage({
           </div>
         </div>
 
-        {/* Disabled Remind Button (Coming Soon) */}
-        <div className="mt-3">
-          <button
-            type="button"
-            disabled
-            aria-disabled="true"
-            className="flex min-h-12 w-full cursor-not-allowed items-center justify-between rounded-2xl border px-4 py-2.5 opacity-65"
-            style={{
-              backgroundColor: 'var(--bg-subtle)',
-              borderColor: 'var(--border-subtle)',
-              color: 'var(--text-muted)'
-            }}
-          >
-            <span className="flex items-center gap-2 text-sm font-bold">
-              <Bell className="h-4 w-4" aria-hidden="true" />
-              <MessageSquare className="h-4 w-4" aria-hidden="true" />
-              <span>{t('actions.remind')}</span>
-            </span>
-            <span
-              className="rounded-full px-2.5 py-0.5 text-[11px] font-bold"
-              style={{
-                backgroundColor: 'var(--bg-card)',
-                color: 'var(--text-muted)',
-                border: '1px solid var(--border-subtle)'
-              }}
-            >
-              {t('actions.comingSoon')}
-            </span>
-          </button>
-        </div>
+        {summary.pending > 0 && <a
+          href={'https://wa.me/' + (phone.length === 10 ? '91' + phone : phone) + '?text=' + encodeURIComponent(reminder)}
+          target="_blank" rel="noopener noreferrer"
+          className="mt-3 flex min-h-12 items-center justify-center gap-2 rounded-2xl border font-bold"
+          style={{ color: 'var(--primary)' }}>
+          <Bell className="size-4" /><MessageSquare className="size-4" />{t('actions.remind')} · WhatsApp
+        </a>}
       </section>
 
       {/* Two Large Action Buttons: Gave & Received */}
@@ -179,6 +166,8 @@ export function CustomerDetailPage({
       </div>
 
       {/* Transaction Timeline */}
+      <Plan customer={customer} deleted={deleted} sync={sync} />
+      <Documents {...documentProps} />
       <section className="space-y-2.5">
         <h3 className="px-1 text-sm font-bold uppercase tracking-wide" style={{ color: 'var(--text-muted)' }}>
           {t('transaction.history')} ({sortedTransactions.length})
@@ -257,6 +246,10 @@ export function CustomerDetailPage({
                       <Edit3 className="h-4 w-4 opacity-50" aria-hidden="true" />
                     </div>
                   </button>
+                  <div className="flex min-h-10 items-center justify-between px-2 text-xs">
+                    <span>{t('tools.balance')} · {formatINR(balances.get(tx.id)!)}</span>
+                    {!isGave && <Documents {...documentProps} receipt={tx} />}
+                  </div>
                 </li>
               );
             })}

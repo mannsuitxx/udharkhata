@@ -18,6 +18,8 @@ export interface ShopProfile {
 }
 
 export interface Customer {
+  creditLimit?: number;
+  promisedOn?: string;
   id: string;
   shopId: string;
   name: string;
@@ -57,6 +59,10 @@ export interface AppSettings {
   ttsVolume: number;
   activeShopId: string | null;
   activeOwnerId: string | null;
+  biometric?: boolean;
+  upiPayee?: { shopId: string; id: string; name: string };
+  upiQr?: { shopId: string; image: string };
+  pullCursors?: { shopId: string; customers: string | null; transactions: string | null };
   lastServerCursor: string | null;
 }
 

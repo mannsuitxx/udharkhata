@@ -23,7 +23,9 @@ function readEnvVarFromLocal(key: string): string | undefined {
   return undefined;
 }
 
-const rawServerUrl = readEnvVarFromLocal('CAPACITOR_SERVER_URL');
+const rawServerUrl = process.env.CAPACITOR_BUNDLED === '1'
+  ? undefined
+  : readEnvVarFromLocal('CAPACITOR_SERVER_URL');
 const liveUrl =
   rawServerUrl && !rawServerUrl.includes('your-app.vercel.app') ? rawServerUrl : undefined;
 

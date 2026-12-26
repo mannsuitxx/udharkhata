@@ -337,3 +337,13 @@ textarea:focus-visible {
     opacity: 0.7;
   }
 }
+
+@media print {
+  body:has(.ledger-print) > :not(.ledger-print) { display: none !important; }
+  html:has(.ledger-print), body:has(.ledger-print), .ledger-print {
+    position: static !important;
+    height: auto !important;
+    overflow: visible !important;
+    background: white !important;
+  }
+}

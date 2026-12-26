@@ -1,16 +1,18 @@
+import { authenticateBiometric, nativeAndroid } from '../utils/biometric';
 import { Delete, Lock } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { hashPin } from '../utils/pinHash';
 
 interface PinLockScreenProps {
+  biometric?: boolean;
   expectedPinHash: string;
   onUnlock: () => void;
 }
 
 const DIGITS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'BACK'];
 
-export function PinLockScreen({ expectedPinHash, onUnlock }: PinLockScreenProps) {
+export function PinLockScreen({ biometric, expectedPinHash, onUnlock }: PinLockScreenProps) {
   const { t } = useTranslation();
   const [pin, setPin] = useState('');
   const [error, setError] = useState(false);
@@ -56,6 +58,11 @@ export function PinLockScreen({ expectedPinHash, onUnlock }: PinLockScreenProps)
         <p className="mt-1 text-sm" style={{ color: 'var(--text-muted)' }}>
           {t('pin.unlockTitle')}
         </p>
+
+        {nativeAndroid && biometric && <button className="mt-3 min-h-12 rounded-xl border px-4 font-bold"
+          onClick={async () => {
+            if (await authenticateBiometric(t('tools.bio'))) onUnlock();
+          }}>{t('tools.bio')}</button>}
 
         {/* 4 Dots */}
         <div className="my-6 flex justify-center gap-4" aria-label="PIN progress">

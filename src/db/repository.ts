@@ -7,7 +7,8 @@ import type {
   Transaction,
   TransactionType
 } from '../types/ledger';
-import { generateId, shiftDateString } from '../utils/format';
+import { validateBackupPayload } from '../utils/backup';
+import { generateId } from '../utils/format';
 import { db } from './dexie';
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -127,10 +128,12 @@ export class DexieLedgerRepository implements LedgerRepository {
   }
 
   async updateSettings(patch: Partial<Omit<AppSettings, 'id'>>): Promise<AppSettings> {
-    const current = await this.getSettings();
-    const updated: AppSettings = { ...current, ...patch, id: 'default' };
-    await db.settings.put(updated);
-    return updated;
+    return db.transaction('rw', db.settings, async () => {
+      const current = await this.getSettings();
+      const updated: AppSettings = { ...current, ...patch, id: 'default' };
+      await db.settings.put(updated);
+      return updated;
+    });
   }
 
   async saveShopProfile(input: CreateShopInput): Promise<ShopProfile> {
@@ -303,8 +306,11 @@ export class DexieLedgerRepository implements LedgerRepository {
   ): Promise<{ customers: number; transactions: number }> {
     const now = Date.now();
 
+    if (!validateBackupPayload(payload)) throw new Error('Invalid backup');
     const validCustomers: Customer[] = payload.customers.map((c) => ({
       id: String(c.id),
+      creditLimit: c.creditLimit,
+      promisedOn: c.promisedOn,
       shopId,
       name: String(c.name).trim(),
       phone: c.phone ? String(c.phone).trim() : undefined,
@@ -324,12 +330,9 @@ export class DexieLedgerRepository implements LedgerRepository {
         shopId,
         customerId: String(t.customerId),
         type: t.type === 'received' ? 'received' : 'gave',
-        amount: Math.max(0, Number(t.amount) || 0),
+        amount: t.amount,
         note: t.note ? String(t.note).trim() : undefined,
-        date:
-          typeof t.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(t.date)
-            ? t.date
-            : shiftDateString(0),
+        date: t.date,
         createdAt: typeof t.createdAt === 'number' ? t.createdAt : now,
         updatedAt: now,
         deletedAt: null,
@@ -392,6 +395,10 @@ export class DexieLedgerRepository implements LedgerRepository {
         pinHash: null,
         activeShopId: null,
         activeOwnerId: null,
+        upiQr: undefined,
+        biometric: false,
+        upiPayee: undefined,
+        pullCursors: undefined,
         lastServerCursor: null
       });
     });

@@ -1,3 +1,4 @@
+import { cpSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
@@ -5,6 +6,7 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
   build: {
+    copyPublicDir: false,
     rollupOptions: {
       output: {
         manualChunks: {
@@ -17,6 +19,13 @@ export default defineConfig({
     }
   },
   plugins: [
+    {
+      name: 'web-assets',
+      apply: 'build',
+      writeBundle({ dir }) {
+        if (dir) cpSync('public', dir, { recursive: true, filter: path => !/\.apk$/i.test(path) });
+      }
+    },
     react(),
     tailwindcss(),
     VitePWA({

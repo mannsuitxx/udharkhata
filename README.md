@@ -35,6 +35,18 @@ npm run build
 
 ---
 
+### Collection tools and testing
+
+Existing Supabase installations need [the collection plan migration](supabase/migrations/20261226000100_collection_plans.sql) before synchronizing credit limits and promised payment dates. New installations can use the complete schema. Plan changes stay pending until the server supports them.
+
+- In Settings, enter a registered UPI ID and payee name or upload an existing static QR. These payment settings stay on this device and clear at sign-out. Confirm the recipient in the payment app. An amount QR is a payment request. Always check the bank credit before recording a receipt.
+- Open a customer and choose Received. Pick a quick amount, enter a partial amount, or choose Full balance. Use Show UPI QR. The WhatsApp action opens a draft and the share action offers the QR image on supported devices.
+- In Collection plan, leave either field blank to clear it. A credit limit triggers a warning. Summary shows positive balances with promised dates and current outstanding amounts by age. Monthly totals use transaction dates.
+- Use Deleted entries under an active customer to restore an entry. Open Statement or Receipt and choose Print / PDF to save through the system print dialog.
+- Try “Ramesh balance” or “today collections” in voice entry. Use a unique full name. Spoken replies follow the voice setting. On Android, enable biometric unlock after setting a PIN. It requires enrolled strong biometrics.
+- Run `npm test`, `npm run test:browser` and `npm run test:schema`. The browser smoke test uses an isolated profile and fake ledger. Install Chromium with `npx playwright install chromium` if Chrome is unavailable at the standard Windows path. The database check uses in-memory PostgreSQL with a simulated Supabase user.
+- On Windows, `npm run apk:debug` builds a local Android test APK with bundled assets even when a hosted URL is configured. Use a separate test device or profile. A locally bundled app has a different WebView origin from the hosted version and does not automatically see its offline records.
+
 ## 2. Supabase Free Project & Database Setup
 
 1. Create a free project at [supabase.com](https://supabase.com).

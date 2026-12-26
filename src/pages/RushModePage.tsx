@@ -1,3 +1,5 @@
+import type { CustomerSummary } from '../types/ledger';
+import { creditWarning } from '../utils/collections';
 import { ArrowDownLeft, ArrowUpRight, CheckCircle2, Mic, Zap } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -5,6 +7,7 @@ import type { Customer, TransactionType } from '../types/ledger';
 import { formatINR, getTodayDateString } from '../utils/format';
 
 interface RushModePageProps {
+  summaries: CustomerSummary[];
   customers: Customer[];
   onAddCustomer: () => void;
   onSpeakEntry: () => void;
@@ -18,7 +21,7 @@ interface RushModePageProps {
 
 const QUICK_AMOUNTS = [100, 200, 500, 1000];
 
-export function RushModePage({ customers, onAddCustomer, onSpeakEntry, onSave }: RushModePageProps) {
+export function RushModePage({ summaries, customers, onAddCustomer, onSpeakEntry, onSave }: RushModePageProps) {
   const { t } = useTranslation();
   const [customerId, setCustomerId] = useState(customers[0]?.id ?? '');
   const [type, setType] = useState<TransactionType>('gave');
@@ -43,6 +46,8 @@ export function RushModePage({ customers, onAddCustomer, onSpeakEntry, onSave }:
       return;
     }
 
+    const limit = creditWarning(summaries.find(s => s.customer.id === customerId), parsedAmount);
+    if (type === 'gave' && limit && !window.confirm(t('tools.warn', { limit }))) return;
     setSaving(true);
     setFeedback(null);
     try {

@@ -98,3 +98,15 @@ describe('computeDashboardMetrics', () => {
     expect(metrics.top5Dues[0].pending).toBe(1000);
   });
 });
+
+it('allocates an exact 30 paise payment across two old entries', () => {
+  const rows: Transaction[] = [0.1, 0.2, 0.3, 1].map((amount, index) => ({
+    amount, id: String(index), customerId: sampleCustomer.id, shopId: sampleCustomer.shopId,
+    date: index === 3 ? '2026-12-01' : '2026-01-01', type: index === 2 ? 'received' : 'gave',
+    createdAt: index, updatedAt: index, syncStatus: 'synced'
+  }));
+  const summary = computeCustomerSummary(sampleCustomer, rows, 30, '2026-12-02');
+  expect(summary.pending).toBe(1);
+  expect(summary.oldestUnpaidDate).toBe('2026-12-01');
+  expect(summary.isOverdue).toBe(false);
+});

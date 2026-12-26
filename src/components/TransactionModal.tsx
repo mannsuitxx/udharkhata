@@ -1,12 +1,18 @@
+import { PaymentCode } from './Upi';
+import type { AppSettings } from '../types/ledger';
+import { creditWarning } from '../utils/collections';
 import { ArrowDownLeft, ArrowUpRight, Delete, Mic, MicOff, Trash2, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { Customer, Transaction, TransactionType } from '../types/ledger';
+import type { CustomerSummary, Customer, Transaction, TransactionType } from '../types/ledger';
 import { formatINR, getTodayDateString } from '../utils/format';
 import { isSpeechRecognitionSupported } from '../utils/speechSupport';
 import { ConfirmDialog } from './ConfirmDialog';
 
 interface TransactionModalProps {
+  payee?: AppSettings['upiPayee'];
+  qr?: string;
+  summaries: CustomerSummary[];
   open: boolean;
   customers: Customer[];
   fixedCustomerId?: string | null;
@@ -28,6 +34,7 @@ interface TransactionModalProps {
 const KEYPAD_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'BACK'];
 
 export function TransactionModal({
+  payee, qr, summaries,
   open,
   customers,
   fixedCustomerId = null,
@@ -47,10 +54,13 @@ export function TransactionModal({
   const [date, setDate] = useState(getTodayDateString());
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
+  const [collecting, setCollecting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
+  const defaultCustomer = fixedCustomerId ?? customers[0]?.id ?? '';
   useEffect(() => {
+    setCollecting(false);
     if (!open) return;
     if (editingTransaction) {
       setCustomerId(editingTransaction.customerId);
@@ -59,7 +69,7 @@ export function TransactionModal({
       setDate(editingTransaction.date);
       setNote(editingTransaction.note ?? '');
     } else {
-      setCustomerId(fixedCustomerId ?? customers[0]?.id ?? '');
+      setCustomerId(defaultCustomer);
       setType(initialType);
       setAmountStr('');
       setDate(getTodayDateString());
@@ -68,10 +78,13 @@ export function TransactionModal({
     setError('');
     setSaving(false);
     setConfirmDeleteOpen(false);
-  }, [open, editingTransaction, fixedCustomerId, initialType, customers]);
+  }, [open, editingTransaction, defaultCustomer, initialType]);
 
   if (!open) return null;
 
+  const summary = summaries.find(s => s.customer.id === customerId);
+  const due = summary?.pending ?? 0;
+  const amount = formatINR(Number(amountStr));
   const handleKeyPress = (key: string) => {
     setError('');
     if (key === 'BACK') {
@@ -95,16 +108,19 @@ export function TransactionModal({
   };
 
   const handleSave = async () => {
+    if (saving || (collecting && ((!qr && !payee) || !summary))) return;
     const parsed = Number(amountStr);
-    if (!customerId) {
+    if (!customerId || !summary) {
       setError(t('customers.selectCustomer'));
       return;
     }
-    if (!Number.isFinite(parsed) || parsed <= 0) {
+    if (!Number.isFinite(parsed) || parsed <= 0 || parsed >= 1e10) {
       setError(t('transaction.amountRequired'));
       return;
     }
 
+    const limit = creditWarning(summary, type === 'gave' ? parsed : -parsed, editingTransaction ?? undefined);
+    if (limit && !window.confirm(t('tools.warn', { limit }))) return;
     setSaving(true);
     try {
       await onSave({
@@ -112,13 +128,37 @@ export function TransactionModal({
         type,
         amount: parsed,
         date: date || getTodayDateString(),
-        note: note.trim() || undefined
+        note: collecting ? ['UPI', note.trim()].filter(Boolean).join(' · ') : note.trim() || undefined
       });
       onClose();
+    } catch {
+      setError(t('tools.failed'));
     } finally {
       setSaving(false);
     }
   };
+
+  if (collecting && (qr || payee) && summary) {
+    return (
+      <div className="fixed inset-0 z-[100] grid place-items-center bg-black/50 p-4">
+        <section role="dialog" aria-modal="true" aria-label={t('collection.setup')}
+          className="max-h-[94dvh] w-full max-w-sm space-y-3 overflow-auto rounded-3xl p-5 text-center"
+          style={{ background: 'var(--bg-card)', color: 'var(--text-main)' }}>
+          <h2 className="text-lg font-bold">{summary.customer.name}</h2>
+          <strong className="block text-3xl">{amount}</strong>
+          {error && <p role="alert">{error}</p>}
+          <PaymentCode payee={payee} fallback={qr} amount={Number(amountStr)} phone={summary.customer.phone} />
+          <button className="min-h-14 w-full rounded-xl font-bold text-white" disabled={saving}
+            style={{ background: 'var(--paid-solid)' }} onClick={handleSave}>
+            {t('collection.confirm', { amount })}
+          </button>
+          <button className="min-h-12 w-full font-bold" disabled={saving} onClick={() => setCollecting(false)}>
+            {t('actions.cancel')}
+          </button>
+        </section>
+      </div>
+    );
+  }
 
   const handleConfirmDelete = async () => {
     if (!editingTransaction || !onDelete) return;
@@ -353,6 +393,27 @@ export function TransactionModal({
               />
             </div>
           </div>
+
+          {!editingTransaction && (
+            <div className="mb-2 flex flex-wrap gap-2">
+              {[50, 100, 200, 500].map(value => (
+                <button key={value} type="button" className="min-h-12 flex-1 rounded-xl border font-bold"
+                  onClick={() => setAmountStr(String(value))}>₹{value}</button>
+              ))}
+              {type === 'received' && due > 0 && (
+                <button type="button" className="min-h-12 w-full rounded-xl border font-bold"
+                  onClick={() => setAmountStr(String(due))}>
+                  {t('collection.full')} · {formatINR(due)}
+                </button>
+              )}
+              {type === 'received' && (qr || payee) && summary && (
+                <button type="button" className="min-h-12 w-full rounded-xl border font-bold disabled:opacity-50"
+                  disabled={saving || !(Number(amountStr) > 0 && Number(amountStr) < 1e10)} onClick={() => setCollecting(true)}>
+                  {t('collection.collect')} · {amount}
+                </button>
+              )}
+            </div>
+          )}
 
           {/* Large Custom Numeric Keypad */}
           <div className="mb-3 grid grid-cols-3 gap-2" role="group" aria-label={t('transaction.enterAmount')}>

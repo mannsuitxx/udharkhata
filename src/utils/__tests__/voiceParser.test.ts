@@ -183,9 +183,9 @@ describe('validateBackupPayload', () => {
       validateBackupPayload({
         version: 2,
         exportedAt: '2026-12-18T00:00:00.000Z',
-        customers: [{ id: '1', name: 'Test', createdAt: 1 }],
+        customers: [{ id: '11111111-1111-4111-8111-111111111111', name: 'Test', createdAt: 1 }],
         transactions: [
-          { id: 't1', customerId: '1', type: 'gave', amount: 100, date: '2026-12-18', createdAt: 1 }
+          { id: '22222222-2222-4222-8222-222222222222', customerId: '11111111-1111-4111-8111-111111111111', type: 'gave', amount: 100, date: '2026-12-18', createdAt: 1 }
         ]
       })
     ).not.toBeNull();

@@ -1,6 +1,6 @@
 {
+  "redirects": [{ "source": "/download", "destination": "/", "permanent": false }],
   "rewrites": [
-    { "source": "/downloads/(.*)", "destination": "/downloads/$1" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }

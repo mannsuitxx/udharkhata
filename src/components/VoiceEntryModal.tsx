@@ -1,3 +1,8 @@
+import { queryLedger } from '../voice/queries';
+import { speak } from '../voice/speak';
+import { creditWarning } from '../utils/collections';
+import { formatINR as money } from '../utils/format';
+import type { CustomerSummary } from '../types/ledger';
 import {
   AlertTriangle,
   ArrowDownLeft,
@@ -32,6 +37,9 @@ import {
 } from '../utils/voiceParser';
 
 interface VoiceEntryModalProps {
+  summaries: CustomerSummary[];
+  todayCollections: number;
+  speakAnswers: boolean;
   open: boolean;
   customers: Customer[];
   fixedCustomerId?: string | null;
@@ -50,6 +58,7 @@ interface VoiceEntryModalProps {
 }
 
 export function VoiceEntryModal({
+  summaries, todayCollections, speakAnswers,
   open,
   customers,
   fixedCustomerId = null,
@@ -71,6 +80,7 @@ export function VoiceEntryModal({
     () => typeof navigator !== 'undefined' && 'brave' in navigator
   );
   const [listening, setListening] = useState(false);
+  const [answer, setAnswer] = useState('');
   const [transcript, setTranscript] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [canRetry, setCanRetry] = useState(false);
@@ -139,6 +149,7 @@ export function VoiceEntryModal({
   // Only reset draft state when modal transitions from closed -> open
   useEffect(() => {
     if (open && !wasOpenRef.current) {
+      setAnswer('');
       setTranscript('');
       setErrorMsg('');
       setCanRetry(false);
@@ -163,6 +174,17 @@ export function VoiceEntryModal({
   }, [open, customers.length, fixedCustomerId, rushMode]);
 
   const applyTranscriptToDraft = (text: string) => {
+    const query = queryLedger(text, summaries, fixedCustomerId);
+    if (query) {
+      const result = query.kind === 'today' ? t('dashboard.todayCollections') + ' ' + money(todayCollections)
+        : query.row ? query.row.customer.name + ' · ' + t('tools.balance') + ' ' + money(query.row.pending)
+        : t('tools.unique');
+      setHasDraft(false);
+      setAnswer(result);
+      if (speakAnswers) void speak(result, i18n.language as 'en' | 'gu' | 'hi' | 'mr');
+      return;
+    }
+    setAnswer('');
     const parsed = parseVoiceTranscript(text, customers);
     setType(parsed.type);
     setAmount(parsed.amount);
@@ -397,6 +419,8 @@ export function VoiceEntryModal({
       return;
     }
 
+    const limit = creditWarning(summaries.find(s => s.customer.id === selectedCustomerId), parsedAmountNum);
+    if (type === 'gave' && limit && !window.confirm(t('tools.warn', { limit }))) return;
     setSaving(true);
     try {
       const savedCustomerId = await onSaveDraft({
@@ -480,7 +504,14 @@ export function VoiceEntryModal({
           </div>
         )}
 
-        {!supported ? (
+        {answer ? (
+          <div className="space-y-4 p-4 text-center">
+            <p role="status" className="text-xl font-bold">{answer}</p>
+            <button className="min-h-12 rounded-xl border px-4" onClick={() => { setAnswer(''); startListening(); }}>
+              {t('actions.voiceEntry')}
+            </button>
+          </div>
+        ) : !supported ? (
           <div className="space-y-4 py-4 text-center">
             <div
               className="mx-auto flex h-16 w-16 items-center justify-center rounded-full"

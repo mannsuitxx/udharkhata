@@ -25,17 +25,17 @@ export function computeCustomerSummary(
 
   for (const tx of customerTransactions) {
     if (tx.type === 'gave') {
-      totalGave += tx.amount;
+      totalGave += Math.round(tx.amount * 100);
       gaveList.push(tx);
     } else {
-      totalReceived += tx.amount;
+      totalReceived += Math.round(tx.amount * 100);
     }
     if (!lastTransactionDate || tx.date > lastTransactionDate) {
       lastTransactionDate = tx.date;
     }
   }
 
-  const pending = Math.round((totalGave - totalReceived) * 100) / 100;
+  const pending = (totalGave - totalReceived) / 100;
 
   let oldestUnpaidDate: string | null = null;
   let oldestUnpaidDays = 0;
@@ -49,8 +49,9 @@ export function computeCustomerSummary(
 
     let remainingCredit = totalReceived;
     for (const g of gaveList) {
-      if (remainingCredit >= g.amount) {
-        remainingCredit -= g.amount;
+      const paise = Math.round(g.amount * 100);
+      if (remainingCredit >= paise) {
+        remainingCredit -= paise;
       } else {
         oldestUnpaidDate = g.date;
         oldestUnpaidDays = Math.max(0, daysBetween(g.date, todayStr));
@@ -72,8 +73,8 @@ export function computeCustomerSummary(
 
   return {
     customer,
-    totalGave,
-    totalReceived,
+    totalGave: totalGave / 100,
+    totalReceived: totalReceived / 100,
     pending,
     oldestUnpaidDate,
     oldestUnpaidDays,
@@ -93,7 +94,7 @@ export function computeDashboardMetrics(
 
   for (const s of summaries) {
     if (s.pending > 0) {
-      totalMarketPending += s.pending;
+      totalMarketPending += Math.round(s.pending * 100);
     }
     if (s.isOverdue) {
       overdueCount += 1;
@@ -105,9 +106,9 @@ export function computeDashboardMetrics(
   for (const tx of allTransactions) {
     if (tx.date === todayStr) {
       if (tx.type === 'received') {
-        todayCollections += tx.amount;
+        todayCollections += Math.round(tx.amount * 100);
       } else {
-        todayGiven += tx.amount;
+        todayGiven += Math.round(tx.amount * 100);
       }
     }
   }
@@ -118,9 +119,9 @@ export function computeDashboardMetrics(
     .slice(0, 5);
 
   return {
-    totalMarketPending: Math.round(totalMarketPending * 100) / 100,
-    todayCollections: Math.round(todayCollections * 100) / 100,
-    todayGiven: Math.round(todayGiven * 100) / 100,
+    totalMarketPending: totalMarketPending / 100,
+    todayCollections: todayCollections / 100,
+    todayGiven: todayGiven / 100,
     overdueCount,
     top5Dues
   };

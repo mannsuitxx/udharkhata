@@ -1,3 +1,4 @@
+import { pages, type PageKey } from './pages';
 import type { AppLanguage } from '../i18n';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import type { Customer, ShopProfile, Transaction } from '../types/ledger';
@@ -17,6 +18,8 @@ interface RemoteShopRow {
 }
 
 interface RemoteCustomerRow {
+  credit_limit?: number | string | null;
+  promised_on?: string | null;
   id: string;
   shop_id: string;
   name: string;
@@ -129,7 +132,11 @@ export async function syncWithCloud(shopId: string): Promise<SyncResult> {
           p_updated_at: new Date(localShop.updatedAt).toISOString()
         });
         if (shopErr) throw shopErr;
-        await db.shops.update(localShop.id, { syncStatus: 'synced' });
+        await db.transaction('rw', db.shops, async () => {
+          if ((await db.shops.get(localShop.id))?.updatedAt === localShop.updatedAt) {
+            await db.shops.update(localShop.id, { syncStatus: 'synced' });
+          }
+        });
       }
 
       // 2. PUSH pending customers BEFORE transactions (composite FK dependency)
@@ -145,15 +152,22 @@ export async function syncWithCloud(shopId: string): Promise<SyncResult> {
           shop_id: c.shopId,
           name: c.name,
           phone: c.phone ?? null,
+          credit_limit: c.creditLimit ?? null,
+          promised_on: c.promisedOn ?? null,
           note: c.note ?? null,
           created_at: new Date(c.createdAt).toISOString(),
           updated_at: new Date(c.updatedAt).toISOString(),
           deleted_at: c.deletedAt ? new Date(c.deletedAt).toISOString() : null
         }));
-        const { error: custErr } = await supabase.rpc('sync_upsert_customers', {
+        const { error: custErr } = await supabase.rpc('sync_upsert_customers_v2', {
           p_rows: customerPayload
         });
-        if (custErr) throw custErr;
+        if (custErr) {
+          // Legacy servers can still accept edits without plan fields.
+          if (custErr.code !== 'PGRST202' || pendingCustomers.some(c => c.creditLimit || c.promisedOn)) throw custErr;
+          const legacy = await supabase.rpc('sync_upsert_customers', { p_rows: customerPayload });
+          if (legacy.error) throw legacy.error;
+        }
 
         await db.transaction('rw', db.customers, async () => {
           for (const c of pendingCustomers) {
@@ -236,86 +250,88 @@ export async function syncWithCloud(shopId: string): Promise<SyncResult> {
         }
       }
 
-      // Pull customers
-      let custQuery = supabase
-        .from('customers')
-        .select('*')
-        .eq('shop_id', shopId)
-        .order('server_updated_at', { ascending: true });
-      if (settings.lastServerCursor) {
-        custQuery = custQuery.gte('server_updated_at', settings.lastServerCursor);
-      }
-      const { data: pulledCustomers, error: pullCustErr } = await custQuery;
-      if (pullCustErr) throw pullCustErr;
-
-      await db.transaction('rw', db.customers, async () => {
-        for (const r of (pulledCustomers ?? []) as RemoteCustomerRow[]) {
-          nextCursor = maxIso(nextCursor, r.server_updated_at);
-          const remoteUpdated = Date.parse(r.updated_at);
-          const local = await db.customers.get(r.id);
-
-          if (local && local.syncStatus === 'pending' && local.updatedAt >= remoteUpdated) {
-            continue;
-          }
-          if (!local || remoteUpdated > local.updatedAt) {
-            const merged: Customer = {
-              id: r.id,
-              shopId: r.shop_id,
-              name: r.name,
-              phone: r.phone ?? undefined,
-              note: r.note ?? undefined,
-              createdAt: Date.parse(r.created_at),
-              updatedAt: remoteUpdated,
-              deletedAt: r.deleted_at ? Date.parse(r.deleted_at) : null,
-              syncStatus: 'synced'
-            };
-            await db.customers.put(merged);
-          }
+      // First upgrade replays both tables to recover rows skipped by the old shared cursor.
+      const previous = settings.pullCursors?.shopId === shopId ? settings.pullCursors : undefined;
+      let customers = previous?.customers ?? null;
+      let transactions = previous?.transactions ?? null;
+      const client = supabase;
+      const readPage = async (table: 'customers' | 'transactions', since: string | null, after?: PageKey) => {
+        let query = client.from(table).select('*').eq('shop_id', shopId)
+          .order('server_updated_at').order('id').limit(500);
+        if (since) query = query.gte('server_updated_at', since);
+        if (after) {
+          const stamp = after.server_updated_at;
+          query = query.or(`server_updated_at.gt.${stamp},and(server_updated_at.eq.${stamp},id.gt.${after.id})`);
         }
-      });
+        const { data, error } = await query;
+        if (error) throw error;
+        return data ?? [];
+      };
+
+      // Pull customers
+      for await (const page of pages<RemoteCustomerRow>((after) => readPage('customers', previous?.customers ?? null, after))) {
+        await db.transaction('rw', db.customers, async () => {
+          for (const r of page) {
+            customers = maxIso(customers, r.server_updated_at);
+            const remoteUpdated = Date.parse(r.updated_at);
+            const local = await db.customers.get(r.id);
+
+            if (local && local.syncStatus === 'pending' && local.updatedAt >= remoteUpdated) {
+              continue;
+            }
+            if (!local || remoteUpdated > local.updatedAt) {
+              const merged: Customer = {
+                id: r.id,
+                shopId: r.shop_id,
+                name: r.name,
+                phone: r.phone ?? undefined,
+                creditLimit: r.credit_limit == null ? undefined : Number(r.credit_limit),
+                promisedOn: r.promised_on ?? undefined,
+                note: r.note ?? undefined,
+                createdAt: Date.parse(r.created_at),
+                updatedAt: remoteUpdated,
+                deletedAt: r.deleted_at ? Date.parse(r.deleted_at) : null,
+                syncStatus: 'synced'
+              };
+              await db.customers.put(merged);
+            }
+          }
+        });
+      }
 
       // Pull transactions
-      let txQuery = supabase
-        .from('transactions')
-        .select('*')
-        .eq('shop_id', shopId)
-        .order('server_updated_at', { ascending: true });
-      if (settings.lastServerCursor) {
-        txQuery = txQuery.gte('server_updated_at', settings.lastServerCursor);
+      for await (const page of pages<RemoteTransactionRow>((after) => readPage('transactions', previous?.transactions ?? null, after))) {
+        await db.transaction('rw', db.transactions, async () => {
+          for (const r of page) {
+            transactions = maxIso(transactions, r.server_updated_at);
+            const remoteUpdated = Date.parse(r.updated_at);
+            const local = await db.transactions.get(r.id);
+
+            if (local && local.syncStatus === 'pending' && local.updatedAt >= remoteUpdated) {
+              continue;
+            }
+            if (!local || remoteUpdated > local.updatedAt) {
+              const merged: Transaction = {
+                id: r.id,
+                shopId: r.shop_id,
+                customerId: r.customer_id,
+                type: r.type,
+                amount: Number(r.amount),
+                note: r.note ?? undefined,
+                date: r.date,
+                createdAt: Date.parse(r.created_at),
+                updatedAt: remoteUpdated,
+                deletedAt: r.deleted_at ? Date.parse(r.deleted_at) : null,
+                syncStatus: 'synced'
+              };
+              await db.transactions.put(merged);
+            }
+          }
+        });
       }
-      const { data: pulledTx, error: pullTxErr } = await txQuery;
-      if (pullTxErr) throw pullTxErr;
 
-      await db.transaction('rw', db.transactions, async () => {
-        for (const r of (pulledTx ?? []) as RemoteTransactionRow[]) {
-          nextCursor = maxIso(nextCursor, r.server_updated_at);
-          const remoteUpdated = Date.parse(r.updated_at);
-          const local = await db.transactions.get(r.id);
-
-          if (local && local.syncStatus === 'pending' && local.updatedAt >= remoteUpdated) {
-            continue;
-          }
-          if (!local || remoteUpdated > local.updatedAt) {
-            const merged: Transaction = {
-              id: r.id,
-              shopId: r.shop_id,
-              customerId: r.customer_id,
-              type: r.type,
-              amount: Number(r.amount),
-              note: r.note ?? undefined,
-              date: r.date,
-              createdAt: Date.parse(r.created_at),
-              updatedAt: remoteUpdated,
-              deletedAt: r.deleted_at ? Date.parse(r.deleted_at) : null,
-              syncStatus: 'synced'
-            };
-            await db.transactions.put(merged);
-          }
-        }
-      });
-
-      if (nextCursor && nextCursor !== settings.lastServerCursor) {
-        await ledgerRepo.updateSettings({ lastServerCursor: nextCursor });
+      if (nextCursor !== settings.lastServerCursor || customers !== previous?.customers || transactions !== previous?.transactions) {
+        await ledgerRepo.updateSettings({ lastServerCursor: nextCursor, pullCursors: { shopId, customers, transactions } });
       }
 
       return { status: 'synced' };

@@ -62,15 +62,38 @@ export function buildCsvExport(customers: Customer[], transactions: Transaction[
   return '\uFEFF' + rows.join('\r\n');
 }
 
+const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+
+function validRow(item: Record<string, unknown>, ids: Set<string>) {
+  if (typeof item.id !== 'string' || !uuid.test(item.id) || item.id !== item.id.toLowerCase() || ids.has(item.id.toLowerCase())) return false;
+  ids.add(item.id.toLowerCase());
+  return item.createdAt === undefined || (typeof item.createdAt === 'number' &&
+    Number.isFinite(new Date(item.createdAt).getTime()));
+}
+
 export function validateBackupPayload(raw: unknown): BackupPayload | null {
   if (!raw || typeof raw !== 'object') return null;
   const obj = raw as Record<string, unknown>;
   if (!Array.isArray(obj.customers) || !Array.isArray(obj.transactions)) return null;
 
+  if (obj.version !== 2 || !obj.customers.length) return null;
+  const settings = obj.settings as BackupPayload['settings'];
+  if (settings !== undefined && (!settings || typeof settings !== 'object' || Array.isArray(settings) ||
+    (settings.language !== undefined && !['en','gu','hi','mr'].includes(settings.language)) ||
+    (settings.theme !== undefined && !['light','dark'].includes(settings.theme)) ||
+    (settings.overdueDays !== undefined && (!Number.isSafeInteger(settings.overdueDays) || settings.overdueDays < 1)))) return null;
+  const customers = new Set<string>();
+  const transactions = new Set<string>();
   for (const c of obj.customers) {
     if (!c || typeof c !== 'object') return null;
     const item = c as Record<string, unknown>;
-    if (typeof item.id !== 'string' || typeof item.name !== 'string' || !item.name.trim()) {
+    const limit = item.creditLimit;
+    if (limit !== undefined && (typeof limit !== 'number' || limit <= 0 || limit >= 1e10 ||
+      Math.round(limit * 100) / 100 !== limit)) return null;
+    const date = item.promisedOn;
+    if (date !== undefined && (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+      !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date)) return null;
+    if (!validRow(item, customers) || typeof item.name !== 'string' || !item.name.trim()) {
       return null;
     }
   }
@@ -79,10 +102,13 @@ export function validateBackupPayload(raw: unknown): BackupPayload | null {
     if (!t || typeof t !== 'object') return null;
     const item = t as Record<string, unknown>;
     if (
-      typeof item.id !== 'string' ||
-      typeof item.customerId !== 'string' ||
+      !validRow(item, transactions) ||
+      typeof item.customerId !== 'string' || !customers.has(item.customerId) ||
+      typeof item.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(item.date) ||
+      !Number.isFinite(Date.parse(item.date)) || new Date(item.date).toISOString().slice(0, 10) !== item.date ||
       (item.type !== 'gave' && item.type !== 'received') ||
-      typeof item.amount !== 'number'
+      typeof item.amount !== 'number' || item.amount <= 0 || item.amount >= 1e10 ||
+      Math.round(item.amount * 100) / 100 !== item.amount
     ) {
       return null;
     }

@@ -1,18 +1,16 @@
 import { Browser } from '@capacitor/browser';
 import { Capacitor } from '@capacitor/core';
-import { AlertCircle, BookOpen, CheckCircle2, Mail, MailCheck, ShieldCheck, Smartphone } from 'lucide-react';
+import { AlertCircle, BookOpen, CheckCircle2, Mail, MailCheck, ShieldCheck } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SUPPORTED_LANGUAGES, type AppLanguage } from '../i18n';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
-import { isRunningInsideApp } from '../utils/platform';
 
 interface AuthPageProps {
   onLanguageChange: (lang: AppLanguage) => void;
-  onOpenDownload: () => void;
 }
 
-export function AuthPage({ onLanguageChange, onOpenDownload }: AuthPageProps) {
+export function AuthPage({ onLanguageChange }: AuthPageProps) {
   const { t, i18n } = useTranslation();
   const currentLang = i18n.language as AppLanguage;
 
@@ -300,24 +298,6 @@ export function AuthPage({ onLanguageChange, onOpenDownload }: AuthPageProps) {
 
       {/* Footer note */}
       <div className="mx-auto max-w-md space-y-2.5 pb-2 text-center">
-        {!isRunningInsideApp() && (
-          <a
-            href="/download"
-            onClick={(e) => {
-              e.preventDefault();
-              onOpenDownload();
-            }}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold shadow-xs"
-            style={{
-              backgroundColor: 'var(--bg-card)',
-              border: '1px solid var(--border-subtle)',
-              color: 'var(--primary)'
-            }}
-          >
-            <Smartphone className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{t('download.linkLabel')}</span>
-          </a>
-        )}
         {dbCheckTitle && (
           <div
             className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold"

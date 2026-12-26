@@ -1,3 +1,5 @@
+import { PayeeForm } from '../components/Upi';
+import { nativeAndroid, authenticateBiometric } from '../utils/biometric';
 import {
   Clock,
   Cloud,
@@ -10,7 +12,6 @@ import {
   Moon,
   RefreshCw,
   ShieldOff,
-  Smartphone,
   Store,
   Sun,
   Upload,
@@ -29,7 +30,6 @@ import {
   getBackupFilename,
   validateBackupPayload
 } from '../utils/backup';
-import { isRunningInsideApp } from '../utils/platform';
 import { getLanguageDisplayName } from '../voice/confirmation';
 import {
   isSpeechSynthesisSupported,
@@ -39,6 +39,9 @@ import {
 } from '../voice/speak';
 
 interface SettingsPageProps {
+  onPayeeChange: (value?: AppSettings['upiPayee']) => Promise<void>;
+  onBiometric: (value: boolean) => Promise<void>;
+  onQrChange: (image?: string) => Promise<void>;
   settings: AppSettings;
   shop: ShopProfile;
   syncState: AppSyncState;
@@ -54,13 +57,13 @@ interface SettingsPageProps {
   onSyncNow: () => Promise<boolean>;
   onExportBackup: () => Promise<BackupPayload>;
   onImportBackup: (payload: BackupPayload) => Promise<{ customers: number; transactions: number }>;
-  onOpenDownload: () => void;
   onSignOut: () => Promise<void>;
 }
 
 const OVERDUE_PRESETS = [15, 30, 45, 60];
 
 export function SettingsPage({
+  onPayeeChange, onBiometric, onQrChange,
   settings,
   shop,
   syncState,
@@ -74,7 +77,6 @@ export function SettingsPage({
   onSyncNow,
   onExportBackup,
   onImportBackup,
-  onOpenDownload,
   onSignOut
 }: SettingsPageProps) {
   const { t } = useTranslation();
@@ -241,6 +243,38 @@ export function SettingsPage({
             {t('actions.save')}
           </button>
         </form>
+      </section>
+
+      <section className="space-y-3 rounded-2xl p-4" style={{ background: 'var(--bg-card)' }}>
+        <PayeeForm shopId={shop.id} payee={settings.upiPayee?.shopId === shop.id ? settings.upiPayee : undefined} save={onPayeeChange} />
+        <label htmlFor="shop-qr" className="block font-bold">{t('collection.setup')}</label>
+        <p className="text-sm">{t('collection.help')}</p>
+        <input id="shop-qr" className="w-full text-sm" type="file" accept="image/png,image/jpeg"
+          onChange={async (event) => {
+            const file = event.target.files?.[0];
+            event.target.value = '';
+            if (!file) return;
+            try {
+              if (!['image/png', 'image/jpeg'].includes(file.type) || file.size > 2_000_000) throw new Error();
+              const image = new Image();
+              image.src = await new Promise<string>((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(String(reader.result));
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+              });
+              await image.decode();
+              await onQrChange(image.src);
+            } catch {
+              showToast(t('collection.invalid'), true);
+            }
+          }} />
+        {settings.upiQr?.shopId === shop.id && (
+          <>
+            <img src={settings.upiQr.image} alt={t('collection.setup')} className="mx-auto w-48" />
+            <button className="min-h-12 font-bold" onClick={() => onQrChange()}>{t('collection.remove')}</button>
+          </>
+        )}
       </section>
 
       {/* Cloud Sync */}
@@ -523,6 +557,14 @@ export function SettingsPage({
         </div>
       </section>
 
+      {nativeAndroid && settings.pinHash && <label className="flex min-h-14 items-center justify-between rounded-xl p-4 font-bold" style={{ background: 'var(--bg-card)' }}>
+        {t('tools.bio')}
+        <input type="checkbox" checked={!!settings.biometric} className="size-6" onChange={async e => {
+          const next = e.target.checked;
+          if (next && !(await authenticateBiometric(t('tools.bio')))) return showToast(t('tools.failed'), true);
+          await onBiometric(next);
+        }} />
+      </label>}
       {/* App PIN Lock (local only, never synced) */}
       <section
         className="rounded-2xl p-4 shadow-xs"
@@ -622,26 +664,6 @@ export function SettingsPage({
         />
       </section>
 
-      {/* Download Android App link (shown in web browser) */}
-      {!isRunningInsideApp() && (
-        <section
-          className="rounded-2xl p-4 shadow-xs"
-          style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-subtle)' }}
-        >
-          <a
-            href="/download"
-            onClick={(e) => {
-              e.preventDefault();
-              onOpenDownload();
-            }}
-            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold"
-            style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--primary)' }}
-          >
-            <Smartphone className="h-5 w-5" aria-hidden="true" />
-            <span>{t('download.linkLabel')}</span>
-          </a>
-        </section>
-      )}
 
       {/* Sign Out */}
       <section
@@ -688,13 +710,14 @@ export function SettingsPage({
         title={t('settings.signOut')}
         message={
           hasPendingChanges
-            ? t('settings.signOutPendingWarning')
+            ? t('collection.syncFirst')
             : t('settings.signOutConfirm')
         }
-        confirmLabel={t('settings.signOut')}
+        confirmLabel={t(hasPendingChanges ? 'settings.syncNow' : 'settings.signOut')}
         onConfirm={async () => {
           setConfirmSignOutOpen(false);
-          await onSignOut();
+          if (hasPendingChanges) await handleSyncClick();
+          else await onSignOut();
         }}
         onCancel={() => setConfirmSignOutOpen(false)}
       />
@@ -702,11 +725,12 @@ export function SettingsPage({
       <ConfirmDialog
         open={pendingImport !== null}
         title={t('settings.importJson')}
-        message={t('settings.importConfirm')}
+        message={pendingImport ? t('collection.preview', { customers: pendingImport.customers.length, entries: pendingImport.transactions.length }) + ' — ' + t('settings.importConfirm') : ''}
         confirmLabel={t('actions.confirm')}
         destructive={false}
         onConfirm={async () => {
           if (!pendingImport) return;
+          await handleExportJson();
           const res = await onImportBackup(pendingImport);
           setPendingImport(null);
           showToast(

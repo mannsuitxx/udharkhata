@@ -1,3 +1,5 @@
+import { Reports } from '../components/Reports';
+import type { Transaction, CustomerSummary } from '../types/ledger';
 import { AlertTriangle, ArrowDownLeft, ArrowUpRight, CheckCircle2, ChevronRight, IndianRupee } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { StatusBadge } from '../components/StatusBadge';
@@ -5,6 +7,8 @@ import type { DashboardMetrics } from '../types/ledger';
 import { formatINR } from '../utils/format';
 
 interface DashboardPageProps {
+  rows: Transaction[];
+  summaries: CustomerSummary[];
   metrics: DashboardMetrics;
   overdueDaysThreshold: number;
   onSelectCustomer: (customerId: string) => void;
@@ -12,7 +16,7 @@ interface DashboardPageProps {
 }
 
 export function DashboardPage({
-  metrics,
+  rows, summaries, metrics,
   overdueDaysThreshold,
   onSelectCustomer,
   onViewOverdue
@@ -78,6 +82,7 @@ export function DashboardPage({
         </div>
       </div>
 
+      <Reports rows={rows} summaries={summaries} select={onSelectCustomer} />
       {/* Overdue Customers Count */}
       <button
         type="button"
