@@ -4,10 +4,12 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
+    "start": "node server.mjs",
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "test:updates": "node check-updates.mjs",
     "test:browser": "node smoke.mjs",
     "test:schema": "node check-schema.mjs",
     "apk:debug": "npm run build && node -e \"process.env.CAPACITOR_BUNDLED='1';require('node:child_process').execSync('npx cap sync android',{stdio: 'inherit'})\" && cd android && gradlew.bat assembleDebug",
@@ -30,7 +32,11 @@
     "qrcode": "^1.5.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "react-i18next": "^15.4.1"
+    "react-i18next": "^15.4.1",
+    "sirv": "^3.0.2",
+    "workbox-core": "^7.4.1",
+    "workbox-precaching": "^7.4.1",
+    "workbox-routing": "^7.4.1"
   },
   "devDependencies": {
     "@capacitor/android": "^9.2.0",

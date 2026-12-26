@@ -40,12 +40,18 @@ npm run build
 Existing Supabase installations need [the collection plan migration](supabase/migrations/20261226000100_collection_plans.sql) before synchronizing credit limits and promised payment dates. New installations can use the complete schema. Plan changes stay pending until the server supports them.
 
 - In Settings, enter a registered UPI ID and payee name or upload an existing static QR. These payment settings stay on this device and clear at sign-out. Confirm the recipient in the payment app. An amount QR is a payment request. Always check the bank credit before recording a receipt.
-- Open a customer and choose Received. Pick a quick amount, enter a partial amount, or choose Full balance. Use Show UPI QR. The WhatsApp action opens a draft and the share action offers the QR image on supported devices.
+- Open a customer and choose Collect by QR. Enter the shop UPI details on first use. The balance is prefilled and can be changed for a partial payment. WhatsApp message opens a text draft with the amount, payee and UPI ID. Share QR sends the image through the system share sheet on supported devices.
 - In Collection plan, leave either field blank to clear it. A credit limit triggers a warning. Summary shows positive balances with promised dates and current outstanding amounts by age. Monthly totals use transaction dates.
-- Use Deleted entries under an active customer to restore an entry. Open Statement or Receipt and choose Print / PDF to save through the system print dialog.
+- Use Deleted entries under an active customer to restore an entry. Open Hisaab / PDF to choose dates and review the opening and closing balances. Include a QR for an outstanding balance through the most recent entry. Choose Print / Save PDF to open the system print dialog. Receipts are next to received payments.
 - Try “Ramesh balance” or “today collections” in voice entry. Use a unique full name. Spoken replies follow the voice setting. On Android, enable biometric unlock after setting a PIN. It requires enrolled strong biometrics.
 - Run `npm test`, `npm run test:browser` and `npm run test:schema`. The browser smoke test uses an isolated profile and fake ledger. Install Chromium with `npx playwright install chromium` if Chrome is unavailable at the standard Windows path. The database check uses in-memory PostgreSQL with a simulated Supabase user.
 - On Windows, `npm run apk:debug` builds a local Android test APK with bundled assets even when a hosted URL is configured. Use a separate test device or profile. A locally bundled app has a different WebView origin from the hosted version and does not automatically see its offline records.
+
+### Website releases
+
+Run `npm run build`, then `npm run test:updates`. The update test switches between two releases in one Chromium profile and verifies offline access and IndexedDB persistence.
+
+Railway uses `npm start` to serve dist on PORT. HTML and the service worker must use no-store at the origin and any CDN. Only hashed assets get immutable caching. When moving from a cached static host, invalidate any stale CDN copies of /, /index.html and /sw.js once. Shopkeepers should keep their site data. New visits request fresh HTML and open tabs check for updates on return, reconnect and every five minutes. Use Refresh after saving the current entry.
 
 ## 2. Supabase Free Project & Database Setup
 

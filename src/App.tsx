@@ -87,6 +87,7 @@ export function App() {
   const [customerModalOpen, setCustomerModalOpen] = useState(false);
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
 
+  const [directQr, setDirectQr] = useState(false);
   const [txModalOpen, setTxModalOpen] = useState(false);
   const [txFixedCustomerId, setTxFixedCustomerId] = useState<string | null>(null);
   const [txInitialType, setTxInitialType] = useState<TransactionType>('gave');
@@ -594,6 +595,12 @@ export function App() {
           deleted={(rawTransactions ?? []).filter(tx => tx.deletedAt && tx.customerId === summary.customer.id)}
           summary={summary}
           transactions={txByCustomer.get(summary.customer.id) ?? []}
+          payee={settings.upiPayee?.shopId === shop.id ? settings.upiPayee : undefined}
+          qr={settings.upiQr?.shopId === shop.id ? settings.upiQr.image : undefined}
+          onCollect={() => {
+            openAddTransaction(summary.customer.id, 'received');
+            setDirectQr(true);
+          }}
           onAddTransaction={(type) => openAddTransaction(summary.customer.id, type)}
           onEditTransaction={(tx) => {
             setEditingTx(tx);
@@ -901,6 +908,8 @@ export function App() {
       />
 
       <TransactionModal
+        directQr={directQr}
+        savePayee={async upiPayee => { await ledgerRepo.updateSettings({ upiPayee }); }}
         payee={settings.upiPayee?.shopId === shop.id ? settings.upiPayee : undefined}
         qr={settings.upiQr?.shopId === shop.id ? settings.upiQr.image : undefined}
         summaries={summaries}
@@ -951,12 +960,14 @@ export function App() {
           scheduleSync();
         }}
         onVoiceEntry={() => {
+          setDirectQr(false);
           setTxModalOpen(false);
           setTxVoiceNotice(null);
           openVoiceEntry(txFixedCustomerId);
         }}
         voiceNotice={txVoiceNotice}
         onClose={() => {
+          setDirectQr(false);
           setTxModalOpen(false);
           setEditingTx(null);
           setTxVoiceNotice(null);

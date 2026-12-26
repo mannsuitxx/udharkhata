@@ -1,0 +1,72 @@
+body:has(.ledger-print) { overflow:hidden }
+.ledger-print {
+  position:fixed; inset:0; z-index:200; overflow:auto; overscroll-behavior:contain;
+  background:#edf2f4; color:#162c34; font-variant-numeric:tabular-nums;
+  padding-bottom:calc(32px + env(safe-area-inset-bottom)); color-scheme:light;
+}
+.doc-bar { position:sticky; top:0; z-index:1; background:white; border-bottom:1px solid #d4dfe2; padding-top:env(safe-area-inset-top) }
+.doc-bar>div,.doc-tools,.doc-paper { width:min(860px,96%); margin:auto }
+.doc-bar>div,.doc-bar button,.doc-tools,.doc-range,.doc-include,.doc-paper header,.doc-paper header>div,.doc-who,.doc-paper footer,.doc-code {
+  display:flex; align-items:center; gap:10px;
+}
+.doc-bar>div { padding:10px 0; font-size:16px }
+.doc-bar button,.doc-range button { min-height:44px; padding:8px 12px; border-radius:10px; color:#0b635c; background:#eff7f6; font-size:14px; font-weight:700 }
+.doc-bar button:last-child { margin-left:auto; background:#096961; color:white }
+.doc-bar button:disabled { opacity:.45 }
+.doc-tools { flex-wrap:wrap; justify-content:space-between; padding:16px 0; font-size:13px; color:#37535f }
+.doc-range { flex-wrap:wrap; align-items:end; max-width:100% }
+.doc-range label { flex:1; min-width:0; font-weight:600 }
+.doc-range input { display:block; min-height:44px; background:white; color:#192f38; border:1px solid #b9cbd1; margin-top:4px; border-radius:8px; padding:6px; width:100% }
+.doc-include { min-height:44px; font-weight:700; color:#075e56; cursor:pointer }
+.doc-include input { width:20px; height:20px; accent-color:#096961 }
+.doc-tools p { width:100% }
+.doc-tools [role=alert] { color:#a32d14 }
+.doc-paper { background:white; padding:clamp(15px,4vw,44px); border-radius:12px; box-shadow:0 4px 18px #223d4b12; overflow-wrap:anywhere; font-size:14px }
+.doc-paper header,.doc-who,.doc-paper footer { justify-content:space-between; flex-wrap:wrap }
+.doc-paper header { border-bottom:3px solid #0c6c63; padding-bottom:16px; color:#075e56 }
+.doc-paper h1 { font-size:24px; font-weight:800; line-height:1.25 }
+.doc-paper h2 { font-size:19px; font-weight:750 }
+.doc-paper p,.doc-paper small { color:#526574; font-size:12px }
+.doc-who { margin:22px 0 }
+.doc-who>div:last-child { text-align:right; margin-left:auto }
+.doc-totals { display:grid; grid-template-columns:repeat(auto-fit,minmax(135px,1fr)); border:1px solid #cddddd; border-radius:10px; margin-bottom:20px; overflow:hidden }
+.doc-totals>div { padding:12px; font-size:12px; color:#3e5963; background:#f7fafa }
+.doc-totals b,.doc-end b { display:block; font-size:17px; color:#18323c }
+.doc-totals>div:last-child { background:#dff4ed }
+.doc-totals>div:last-child b,.doc-end b { color:#075e56 }
+.doc-paper table { width:100%; border-collapse:collapse; table-layout:fixed }
+.doc-paper td,.doc-paper th { text-align:right; padding:12px 5px; border-bottom:1px solid #dbe4e7; vertical-align:top }
+.doc-paper th { background:#edf4f4; font-size:13px; color:#244750 }
+.doc-paper td:first-child,.doc-paper th:first-child { text-align:left; width:31% }
+.doc-paper td small { display:block; margin-top:3px; white-space:pre-wrap }
+.doc-paper td:last-child { font-weight:700 }
+.doc-paper footer { border-top:2px solid #285d5c; padding-top:16px }
+.doc-code img { width:128px; max-height:180px; object-fit:contain }
+.doc-code>div { min-width:0 }
+.doc-end { margin-left:auto; text-align:right; font-size:13px }
+.doc-end b { font-size:24px }
+.doc-record { display:grid; justify-items:center; gap:10px; text-align:center; padding:24px 0; color:#075e56 }
+.doc-record strong { font-size:24px }
+@media screen and (max-width:600px) {
+  .doc-bar>div { font-size:13px; gap:6px }
+  .doc-bar button { font-size:12px; padding:8px; gap:4px }
+  .doc-tools { gap:4px; padding:10px 0 }
+  .doc-range { width:100%; gap:6px }
+  .doc-range button { font-size:11px; padding:4px }
+  .doc-paper h1 { font-size:20px }
+  .doc-totals { grid-template-columns:1fr 1fr }
+  .doc-totals>div { padding:9px }
+  .doc-paper td,.doc-paper th,.doc-paper td small { font-size:11px; padding:9px 2px }
+  .doc-paper td:first-child,.doc-paper th:first-child { width:28% }
+  .doc-paper td small { padding:0 }
+  .doc-code { max-width:100% }
+}
+@media print {
+  @page { margin:14mm; size:A4 }
+  .doc-bar,.doc-tools { display:none!important }
+  .ledger-print,.doc-paper { padding:0; margin:0; width:100%; border-radius:0; box-shadow:none; print-color-adjust:exact }
+  .doc-paper { font-size:10pt }
+  .doc-paper tr,.doc-totals,.doc-paper footer,.doc-record,.doc-paper header,.doc-who { break-inside:avoid }
+  .doc-paper thead { display:table-header-group }
+  .doc-totals { break-after:avoid }
+}

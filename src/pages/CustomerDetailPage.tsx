@@ -4,7 +4,7 @@ import { runningBalances } from '../utils/collections';
 import {
   ArrowDownLeft,
   ArrowUpRight,
-  Bell,
+  QrCode,
   Edit3,
   MessageSquare,
   Phone,
@@ -14,10 +14,13 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { StatusBadge } from '../components/StatusBadge';
-import type { CustomerSummary, Transaction, TransactionType } from '../types/ledger';
+import type { AppSettings, CustomerSummary, Transaction, TransactionType } from '../types/ledger';
 import { formatDisplayDate, formatINR } from '../utils/format';
 
 interface CustomerDetailPageProps {
+  payee?: AppSettings['upiPayee'];
+  qr?: string;
+  onCollect: () => void;
   shopName: string;
   sync: () => void;
   deleted: Transaction[];
@@ -30,7 +33,7 @@ interface CustomerDetailPageProps {
 }
 
 export function CustomerDetailPage({
-  shopName, sync, deleted, summary,
+  payee, qr, onCollect, shopName, sync, deleted, summary,
   transactions,
   onAddTransaction,
   onEditTransaction,
@@ -51,13 +54,13 @@ export function CustomerDetailPage({
   const balances = useMemo(() => runningBalances(sortedTransactions), [sortedTransactions]);
   const phone = customer.phone?.replace(/\D/g, '') ?? '';
   const reminder = t('tools.reminder', { name: customer.name, shop: shopName, amount: formatINR(summary.pending) });
-  const documentProps = { shop: shopName, name: customer.name, rows: sortedTransactions, balances };
+  const documentProps = { phone: customer.phone, payee, qr, shop: shopName, name: customer.name, rows: sortedTransactions, balances };
 
   return (
     <div className="space-y-4 pb-10">
       {/* Customer Header & Big Pending Balance Card */}
       <section
-        className="rounded-3xl p-5 shadow-sm"
+        className="rounded-3xl p-4 shadow-sm"
         style={{
           backgroundColor: 'var(--bg-card)',
           border: '1px solid var(--border-subtle)'
@@ -127,12 +130,19 @@ export function CustomerDetailPage({
           </div>
         </div>
 
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <button className="flex min-h-14 items-center justify-center gap-2 rounded-xl bg-teal-800 px-2 text-sm font-bold text-white hover:bg-teal-900"
+            onClick={onCollect}>
+            <QrCode className="size-6 shrink-0" />{t('ledger.collect')}
+          </button>
+          <Documents {...documentProps} />
+        </div>
         {summary.pending > 0 && <a
           href={'https://wa.me/' + (phone.length === 10 ? '91' + phone : phone) + '?text=' + encodeURIComponent(reminder)}
           target="_blank" rel="noopener noreferrer"
-          className="mt-3 flex min-h-12 items-center justify-center gap-2 rounded-2xl border font-bold"
+          className="mt-1 flex min-h-11 items-center justify-center gap-2 text-sm font-semibold"
           style={{ color: 'var(--primary)' }}>
-          <Bell className="size-4" /><MessageSquare className="size-4" />{t('actions.remind')} · WhatsApp
+          <MessageSquare className="size-4" />{t('actions.remind')} · WhatsApp
         </a>}
       </section>
 
@@ -167,7 +177,6 @@ export function CustomerDetailPage({
 
       {/* Transaction Timeline */}
       <Plan customer={customer} deleted={deleted} sync={sync} />
-      <Documents {...documentProps} />
       <section className="space-y-2.5">
         <h3 className="px-1 text-sm font-bold uppercase tracking-wide" style={{ color: 'var(--text-muted)' }}>
           {t('transaction.history')} ({sortedTransactions.length})

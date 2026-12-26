@@ -1,4 +1,4 @@
-import { PaymentCode } from './Upi';
+import { PaymentCode, PayeeForm } from './Upi';
 import type { AppSettings } from '../types/ledger';
 import { creditWarning } from '../utils/collections';
 import { ArrowDownLeft, ArrowUpRight, Delete, Mic, MicOff, Trash2, X } from 'lucide-react';
@@ -10,6 +10,8 @@ import { isSpeechRecognitionSupported } from '../utils/speechSupport';
 import { ConfirmDialog } from './ConfirmDialog';
 
 interface TransactionModalProps {
+  directQr: boolean;
+  savePayee: (payee?: AppSettings['upiPayee']) => Promise<void>;
   payee?: AppSettings['upiPayee'];
   qr?: string;
   summaries: CustomerSummary[];
@@ -34,7 +36,7 @@ interface TransactionModalProps {
 const KEYPAD_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'BACK'];
 
 export function TransactionModal({
-  payee, qr, summaries,
+  directQr, savePayee, payee, qr, summaries,
   open,
   customers,
   fixedCustomerId = null,
@@ -59,8 +61,9 @@ export function TransactionModal({
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
   const defaultCustomer = fixedCustomerId ?? customers[0]?.id ?? '';
+  const defaultDue = directQr ? summaries.find(s => s.customer.id === defaultCustomer)?.pending ?? 0 : 0;
   useEffect(() => {
-    setCollecting(false);
+    setCollecting(directQr);
     if (!open) return;
     if (editingTransaction) {
       setCustomerId(editingTransaction.customerId);
@@ -71,14 +74,14 @@ export function TransactionModal({
     } else {
       setCustomerId(defaultCustomer);
       setType(initialType);
-      setAmountStr('');
+      setAmountStr(defaultDue > 0 ? String(defaultDue) : '');
       setDate(getTodayDateString());
       setNote('');
     }
     setError('');
     setSaving(false);
     setConfirmDeleteOpen(false);
-  }, [open, editingTransaction, defaultCustomer, initialType]);
+  }, [open, editingTransaction, defaultCustomer, initialType, directQr, defaultDue]);
 
   if (!open) return null;
 
@@ -138,23 +141,46 @@ export function TransactionModal({
     }
   };
 
-  if (collecting && (qr || payee) && summary) {
+  if (collecting && summary) {
+    const valid = /^\d{1,10}(?:\.\d{1,2})?$/.test(amountStr) && Number(amountStr) > 0;
+    const cancel = () => directQr ? onClose() : setCollecting(false);
     return (
       <div className="fixed inset-0 z-[100] grid place-items-center bg-black/50 p-4">
         <section role="dialog" aria-modal="true" aria-label={t('collection.setup')}
-          className="max-h-[94dvh] w-full max-w-sm space-y-3 overflow-auto rounded-3xl p-5 text-center"
+          className="max-h-[94dvh] w-full max-w-md space-y-3 overflow-auto rounded-3xl p-4 text-center"
           style={{ background: 'var(--bg-card)', color: 'var(--text-main)' }}>
-          <h2 className="text-lg font-bold">{summary.customer.name}</h2>
-          <strong className="block text-3xl">{amount}</strong>
+          <div className="flex items-center justify-between gap-2 text-left">
+            <div className="min-w-0">
+              <h2 className="text-lg font-extrabold">{t('ledger.collect')}</h2>
+              <p className="break-words text-sm">{summary.customer.name} · {t('tools.balance')} {formatINR(due)}</p>
+            </div>
+            <button aria-label={t('actions.close')} className="grid size-11 shrink-0 place-items-center rounded-full border" onClick={cancel} disabled={saving}><X /></button>
+          </div>
+          <div className="flex items-center gap-2 rounded-xl border p-2">
+            <label className="flex min-w-0 flex-1 items-center gap-1 pl-2 text-2xl font-bold">₹
+              <input aria-label={t('transaction.amount')} inputMode="decimal" placeholder="0" value={amountStr}
+                disabled={saving} className="min-h-11 w-full min-w-0 bg-transparent"
+                onChange={e => {
+                  const value = e.target.value.replace(',', '.');
+                  if (/^\d{0,10}(?:\.\d{0,2})?$/.test(value)) setAmountStr(value);
+                }} />
+            </label>
+            {due > 0 && <button disabled={saving} onClick={() => setAmountStr(String(due))}
+              className="min-h-11 rounded-lg bg-teal-50 px-3 text-xs font-bold text-teal-900">{t('collection.full')}</button>}
+          </div>
           {error && <p role="alert">{error}</p>}
-          <PaymentCode payee={payee} fallback={qr} amount={Number(amountStr)} phone={summary.customer.phone} />
-          <button className="min-h-14 w-full rounded-xl font-bold text-white" disabled={saving}
-            style={{ background: 'var(--paid-solid)' }} onClick={handleSave}>
-            {t('collection.confirm', { amount })}
-          </button>
-          <button className="min-h-12 w-full font-bold" disabled={saving} onClick={() => setCollecting(false)}>
-            {t('actions.cancel')}
-          </button>
+          {!payee && !qr ? <div className="space-y-2 text-left">
+            <h3 className="font-bold">{t('ledger.setup')}</h3>
+            <p className="text-sm">{t('ledger.setupHelp')}</p>
+            <PayeeForm shopId={summary.customer.shopId} save={savePayee} />
+          </div> : valid ? <>
+            <PaymentCode payee={payee} fallback={qr} amount={Number(amountStr)} phone={summary.customer.phone} />
+            <button className="min-h-14 w-full rounded-xl px-3 font-bold text-white" disabled={saving}
+              style={{ background: 'var(--paid-solid)' }} onClick={handleSave}>
+              {t('collection.confirm', { amount })}
+            </button>
+          </> : <p role="status">{t('transaction.amountRequired')}</p>}
+          <button className="min-h-11 w-full font-bold" disabled={saving} onClick={cancel}>{t('actions.cancel')}</button>
         </section>
       </div>
     );
@@ -406,10 +432,10 @@ export function TransactionModal({
                   {t('collection.full')} · {formatINR(due)}
                 </button>
               )}
-              {type === 'received' && (qr || payee) && summary && (
+              {type === 'received' && summary && (
                 <button type="button" className="min-h-12 w-full rounded-xl border font-bold disabled:opacity-50"
-                  disabled={saving || !(Number(amountStr) > 0 && Number(amountStr) < 1e10)} onClick={() => setCollecting(true)}>
-                  {t('collection.collect')} · {amount}
+                  disabled={saving} onClick={() => setCollecting(true)}>
+                  {t('collection.collect')} {amountStr && '· ' + amount}
                 </button>
               )}
             </div>

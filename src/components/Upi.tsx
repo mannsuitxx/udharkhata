@@ -24,10 +24,14 @@ export function PayeeForm({ shopId, payee, save }: {
     } catch { setStatus(t('tools.failed')); }
   }}>
     <p className="font-bold">{t('tools.dynamic')}</p>
+    <label className="block text-sm font-semibold">UPI ID
     <input required name="id" aria-label="UPI ID" placeholder="UPI ID" maxLength={100} defaultValue={payee?.id}
       className="min-h-12 w-full rounded-xl border px-3" />
+    </label>
+    <label className="block text-sm font-semibold">{t('tools.payee')}
     <input required name="name" aria-label={t('tools.payee')} placeholder={t('tools.payee')} maxLength={80}
       defaultValue={payee?.name} className="min-h-12 w-full rounded-xl border px-3" />
+    </label>
     <button type="submit" className="min-h-12 rounded-xl bg-teal-800 px-4 font-bold text-white">{t('actions.save')}</button>
     {payee && <button type="button" className="min-h-12 px-3" onClick={async () => {
       await save(undefined);
@@ -42,21 +46,24 @@ export function PaymentCode({ payee, fallback, amount, phone }: {
 }) {
   const { t } = useTranslation();
   const [useStatic, setUseStatic] = useState(!payee);
-  const [image, setImage] = useState('');
+  const [code, setCode] = useState<{ uri: string; image: string }>();
   const [error, setError] = useState(false);
   const uri = payee && !useStatic ? paymentUri(payee.id, payee.name, amount) : '';
   useEffect(() => {
     let current = true;
-    setImage('');
+    setCode(undefined);
     setError(false);
     if (uri) void import('qrcode').then(q => q.toDataURL(uri, { width: 480, margin: 4 }))
-      .then(data => { if (current) setImage(data); })
+      .then(data => { if (current) setCode({uri, image:data}); })
       .catch(() => { if (current) setError(true); });
     return () => { current = false; };
   }, [uri]);
-  const qr = uri ? image : fallback;
+  const qr = uri ? (code?.uri === uri ? code.image : undefined) : fallback;
   const formatted = formatINR(amount);
-  const message = formatted + (uri ? ' · ' + payee!.name + ' · UPI ID ' + payee!.id + '\n' + uri : '');
+  const message = [
+    t('ledger.request', { amount: formatted }),
+    ...(uri && payee ? [t('ledger.recipient') + ' · ' + payee.name, 'UPI ID · ' + payee.id] : [])
+  ].join('\n');
   const digits = phone?.replace(/\D/g, '') ?? '';
   const shareText = digits.length === 10 ? '91'+digits : digits;
   const android = Capacitor.getPlatform() === 'android';
@@ -64,10 +71,10 @@ export function PaymentCode({ payee, fallback, amount, phone }: {
   const filename = mime === 'image/jpeg' ? 'payment.jpg' : 'payment.png';
   return <>
     {error && <p role="alert">{t('tools.failed')}</p>}
-    {qr && <img src={qr} className="mx-auto max-h-[40dvh] bg-white p-2" alt={t('collection.setup')} />}
+    {qr && <img src={qr} className="mx-auto max-h-[34dvh] rounded-2xl border border-slate-200 bg-white object-contain" alt={t('collection.setup')} />}
     {uri && <p className="break-all text-sm">{payee!.name} · {payee!.id}</p>}
-    <p>{t(uri ? 'tools.check' : 'collection.verify', { amount: formatted })}</p>
-    <div className="flex flex-wrap justify-center gap-3 text-sm font-bold">
+    <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-950">{t(uri ? 'tools.check' : 'collection.verify', { amount: formatted })}</p>
+    <div className="flex flex-wrap justify-center gap-2 text-sm font-bold [&>*]:rounded-xl [&>*]:border [&>*]:px-3">
       {payee && fallback && <button className="min-h-11" onClick={() => setUseStatic(!useStatic)}>
         {t(uri ? 'tools.static' : 'tools.dynamic')}
       </button>}
@@ -90,7 +97,7 @@ export function PaymentCode({ payee, fallback, amount, phone }: {
         }
       }}>{t('tools.share')}</button>}
       {uri && <a className="py-3" target="_blank" rel="noopener noreferrer"
-        href={'https://wa.me/' + shareText + '?text=' + encodeURIComponent(message)}>WhatsApp</a>}
+        href={'https://wa.me/' + shareText + '?text=' + encodeURIComponent(message)}>{t('ledger.textOnly')}</a>}
     </div>
   </>;
 }
