@@ -21,11 +21,26 @@ try {
   const oldBundle = 'assets/index-previous.js';
   let old = true;
   proxy = createServer(async (req,res) => {
+    // A CDN may still return the legacy worker for the bare path.
+    if (req.url === '/sw.js') {
+      res.writeHead(200, {'Content-Type':'text/javascript'});
+      res.end(`self.addEventListener('fetch', event => {
+        if (event.request.mode === 'navigate' && !new URL(event.request.url).pathname.startsWith('/downloads/')) {
+          event.respondWith(new Response('<html><title>Old release</title></html>', {headers:{'Content-Type':'text/html'}}));
+        }
+      });`);
+      return;
+    }
+    if (req.url === '/fixture') {
+      res.writeHead(200, {'Content-Type':'text/html'});
+      res.end('<html></html>');
+      return;
+    }
     const path = req.url.replace(oldBundle,bundle);
     const r = await fetch(base+path);
     res.writeHead(r.status,{'Content-Type':r.headers.get('content-type') || 'application/octet-stream',
       'Cache-Control':r.headers.get('cache-control') || 'no-store'});
-    if (old && /^\/(sw\.js|index\.html)?(\?|$)/.test(path)) {
+    if (old && /^\/(sw\.js|index\.html|downloads\/refresh)?(\?|$)/.test(path)) {
       const body = (await r.text()).replaceAll(bundle,oldBundle)
         .replace(/"revision":"[a-z0-9]+","url":"index.html"/, '"revision":"previous","url":"index.html"');
       res.end(body);
@@ -41,10 +56,18 @@ try {
   page.setDefaultTimeout(12000);
   page.on('pageerror', e=>console.error(e.message));
   await page.addInitScript(()=>localStorage.setItem('udhaar_khata_lang','en'));
+  await page.goto(origin + '/fixture');
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.register('/sw.js');
+    await navigator.serviceWorker.ready;
+  });
   await page.goto(origin);
-  await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+  assert.equal(await page.title(),'Old release');
+  await page.goto(origin + '/downloads/refresh');
+  await page.waitForFunction(()=>navigator.serviceWorker.controller?.scriptURL.includes('?release='));
   const active = () => page.locator('script[type=module]').getAttribute('src');
   assert.equal(await active(),'/'+oldBundle);
+  assert.match(await page.evaluate(()=>navigator.serviceWorker.controller.scriptURL),/sw\.js\?release=index-previous\.js/);
   await page.locator('#auth-email').fill('unfinished@example.com');
   await page.evaluate(async () => {
     const request = indexedDB.open('release-check',1);
@@ -65,6 +88,7 @@ try {
   await Promise.all([page.waitForEvent('load'),page.getByRole('button',{name:'Refresh',exact:true}).click()]);
   assert.equal(await active(),'/'+bundle);
   await page.locator('#auth-email').waitFor();
+  await page.waitForFunction(() => navigator.serviceWorker.controller?.scriptURL.includes('release=' + document.querySelector('script[type=module]').src.split('/').pop()));
   await context.setOffline(true);
   await page.reload();
   await page.locator('#auth-email').waitFor();

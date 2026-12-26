@@ -36,7 +36,11 @@ export function WebsiteUpdates() {
     document.addEventListener('visibilitychange', check);
     window.addEventListener('online', check);
     window.addEventListener('vite:preloadError', missingChunk);
-    void sw.register('/sw.js', {updateViaCache: 'none', type: 'module'}).then(reg => {
+    // A previous CDN policy retained /sw.js after HTML was already updated.
+    // Keep the root scope while giving each bundle a fresh worker URL.
+    const release = script ? new URL(script).pathname.split('/').pop() : 'web';
+    const worker = '/sw.js?release=' + encodeURIComponent(release || 'web');
+    void sw.register(worker, {scope: '/', updateViaCache: 'none', type: 'module'}).then(reg => {
       if (disposed) return;
       registration = reg;
       compare();
