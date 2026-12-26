@@ -51,7 +51,7 @@ Existing Supabase installations need [the collection plan migration](supabase/mi
 
 Run `npm run build`, then `npm run test:updates`. The update test switches between two releases in one Chromium profile and verifies offline access and IndexedDB persistence.
 
-Railway uses `npm start` to serve dist on PORT. HTML and the service worker must use no-store at the origin and any CDN. Only hashed assets get immutable caching. When moving from a cached static host, invalidate any stale CDN copies of /, /index.html and /sw.js once. Shopkeepers should keep their site data. New visits request fresh HTML and open tabs check for updates on return, reconnect and every five minutes. Use Refresh after saving the current entry.
+Railway uses `npm start` to serve dist on PORT. HTML and the service worker must use no-store at the origin and any CDN. Only hashed assets get immutable caching. When moving from a cached static host, invalidate any stale CDN copies of /, /index.html and /sw.js once. Shopkeepers should keep their site data. The normal homepage checks the current bundle against an uncached version.json on startup, return, reconnect and every five minutes. Idle pages refresh automatically. Active edits postpone the refresh. The offline ledger stays in IndexedDB.
 
 ## 2. Supabase Free Project & Database Setup
 

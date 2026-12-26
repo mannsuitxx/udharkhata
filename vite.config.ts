@@ -22,6 +22,11 @@ export default defineConfig({
     {
       name: 'web-assets',
       apply: 'build',
+      generateBundle(_, files) {
+        const entry = Object.values(files).find(file => file.type === 'chunk' && file.isEntry && file.name === 'index');
+        if (!entry) throw new Error('Missing website entry');
+        this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ entry: '/' + entry.fileName }) });
+      },
       writeBundle({ dir }) {
         if (dir) cpSync('public', dir, { recursive: true, filter: path => !/\.apk$/i.test(path) });
       }
@@ -34,6 +39,7 @@ export default defineConfig({
       filename: 'sw.js',
       injectRegister: false,
       injectManifest: {
+        globIgnores: ['version.json'],
         globPatterns: ['**/*.{js,css,html,ico,png,svg,json,woff2,mp3}']
       },
       includeAssets: [
