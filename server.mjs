@@ -5,9 +5,13 @@ import sirv from 'sirv';
 const serve = sirv('dist', {
   single: true,
   setHeaders(res, path) {
-    res.setHeader('Cache-Control', /^\/?assets\/.*-[\w-]{8}\.[\w]+$/.test(path)
-      ? 'public, max-age=31536000, immutable'
-      : 'no-store, max-age=0, must-revalidate');
+    if (/^\/?assets\/.*-[\w-]{8}\.[\w]+$/.test(path)) {
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      return;
+    }
+    res.setHeader('Cache-Control', 'no-store, max-age=0, must-revalidate');
+    res.setHeader('CDN-Cache-Control', 'no-store');
+    res.setHeader('Cloudflare-CDN-Cache-Control', 'no-store');
   }
 });
 
