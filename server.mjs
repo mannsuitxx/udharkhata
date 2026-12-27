@@ -16,6 +16,12 @@ const serve = sirv('dist', {
 });
 
 export const web = createServer((req, res) => {
+  if (/^\/admin\/?(?:\?|$)/.test(req.url || '') || req.url?.includes('code=')) {
+    res.setHeader('Content-Security-Policy', "frame-ancestors 'none'; base-uri 'self'; object-src 'none'");
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    res.setHeader('X-Robots-Tag', 'noindex');
+  }
   if (req.url?.split('?')[0] === '/download') {
     res.writeHead(302, { Location: '/', 'Cache-Control': 'no-store' });
     return res.end();

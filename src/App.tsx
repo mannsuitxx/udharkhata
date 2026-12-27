@@ -20,6 +20,7 @@ import { VoiceEntryModal } from './components/VoiceEntryModal';
 import { db } from './db/dexie';
 import { DEFAULT_SETTINGS, ledgerRepo } from './db/repository';
 import { fetchRemoteShopForOwner, syncWithCloud } from './db/syncEngine';
+import {useShopAccess} from './useShopAccess';
 import type { AppLanguage } from './i18n';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
 import { AuthPage } from './pages/AuthPage';
@@ -75,6 +76,7 @@ export function App() {
   const [splashExiting, setSplashExiting] = useState(false);
   const [splashDone, setSplashDone] = useState(false);
   const [ownerId, setOwnerId] = useState<string | null>(null);
+  const access=useShopAccess(ownerId);
   const [pinVerified, setPinVerified] = useState(false);
   const [isOnline, setIsOnline] = useState(
     typeof navigator !== 'undefined' ? navigator.onLine : true
@@ -360,7 +362,7 @@ export function App() {
   }, [isOnline, isSyncing, syncError, hasPendingChanges]);
 
   const runSync = useCallback(async (): Promise<boolean> => {
-    if (!shop || !isOnline || !isSupabaseConfigured) return false;
+    if (access!=='allowed'||!shop || !isOnline || !isSupabaseConfigured) return false;
     setIsSyncing(true);
     try {
       const res = await syncWithCloud(shop.id);
@@ -375,7 +377,7 @@ export function App() {
     } finally {
       setIsSyncing(false);
     }
-  }, [shop, isOnline]);
+  }, [shop, isOnline, access]);
 
   const scheduleSync = useCallback(() => {
     if (syncTimerRef.current) {
@@ -582,6 +584,13 @@ export function App() {
           onLanguageChange={handleLanguageChange}
         />
       );
+    } else if(access!=='allowed'){
+      screenContent=<main className="mx-auto max-w-md p-8">
+        <h1 className="text-2xl font-bold">{access==='paused'?'Shop paused':access==='checking'?'Checking shop access…':'Unable to check shop access'}</h1>
+        <p className="my-4">{access==='paused'?'Your records are saved. Contact Autocept to restore access.':'Connect to the internet to continue.'}</p>
+        <button className="rounded-xl bg-teal-700 p-3 text-white" onClick={()=>location.reload()}>Check again</button>
+        <button className="p-3" onClick={()=>void supabase?.auth.signOut({scope:'local'})}>Sign out</button>
+      </main>
     } else if (settings.pinHash && !pinVerified) {
       screenContent = (
         <PinLockScreen
