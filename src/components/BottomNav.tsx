@@ -31,7 +31,7 @@ export function BottomNav({ activeTab, overdueCount, onChange }: BottomNavProps)
 
   return (
     <nav
-      className="fixed right-0 bottom-0 left-0 z-30 border-t md:hidden"
+      className="shop-tabs fixed right-0 bottom-0 left-0 z-30 border-t md:hidden"
       style={{
         backgroundColor: 'var(--bg-card)',
         borderColor: 'var(--border-subtle)',
@@ -54,13 +54,8 @@ export function BottomNav({ activeTab, overdueCount, onChange }: BottomNavProps)
                 color: active ? 'var(--primary)' : 'var(--text-muted)'
               }}
             >
-              {active && (
-                <span
-                  className="absolute top-0 h-1 w-12 rounded-b-full"
-                  style={{ backgroundColor: 'var(--primary)' }}
-                />
-              )}
-              <div className="relative">
+
+              <div className="tab-icon relative">
                 <Icon className="h-6 w-6" strokeWidth={active ? 2.4 : 2} aria-hidden="true" />
                 {item.badge !== undefined && (
                   <span

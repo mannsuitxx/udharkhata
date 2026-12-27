@@ -1,3 +1,4 @@
+import { OperatorCredit } from './components/Branding';
 import { pendingPayee, saveShopPayee } from './db/payees';
 import { formatINR } from './utils/format';
 import { App as CapApp } from '@capacitor/app';
@@ -5,7 +6,7 @@ import { Browser } from '@capacitor/browser';
 import { Capacitor } from '@capacitor/core';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { BookOpen, RotateCcw, X } from 'lucide-react';
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Activity, useLayoutEffect, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BottomNav, type NavTab } from './components/BottomNav';
 import { CustomerModal } from './components/CustomerModal';
@@ -42,28 +43,29 @@ type UndoableAction =
   | { kind: 'create'; tx: Transaction }
   | { kind: 'edit'; prev: Transaction };
 
-function useIsTabletOrDesktop() {
+function useMinimumWidth(width: number) {
   const [matches, setMatches] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth >= 768 : false
+    typeof window !== 'undefined' ? window.innerWidth >= width : false
   );
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const mq = window.matchMedia('(min-width: 768px)');
+    const mq = window.matchMedia('(min-width: ' + width + 'px)');
     const onChange = () => {
       if (!window.matchMedia('print').matches) setMatches(mq.matches);
     };
     onChange();
     mq.addEventListener('change', onChange);
     return () => mq.removeEventListener('change', onChange);
-  }, []);
+  }, [width]);
 
   return matches;
 }
 
 export function App() {
   const { i18n, t } = useTranslation();
-  const isMdUp = useIsTabletOrDesktop();
+  const isMdUp = useMinimumWidth(768);
+  const isDesktop = useMinimumWidth(1024);
 
   const [settingsReady, setSettingsReady] = useState(false);
   const [ready, setReady] = useState(false);
@@ -96,9 +98,23 @@ export function App() {
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
   const [txVoiceNotice, setTxVoiceNotice] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (window.innerWidth < 768) window.scrollTo(0, 0);
-  }, [activeTab, selectedCustomerId]);
+  const scrollPositions = useRef(new Map<string, number>());
+  const scrollKey = activeTab === 'customers' && selectedCustomerId && !isMdUp ? 'detail' : activeTab;
+  useLayoutEffect(() => {
+    const key = ownerId + '/' + scrollKey;
+    window.scrollTo(0, scrollKey === 'detail' ? 0 : scrollPositions.current.get(key) ?? 0);
+    const remember = () => scrollPositions.current.set(key, window.scrollY);
+    window.addEventListener('scroll', remember, { passive: true });
+    return () => window.removeEventListener('scroll', remember);
+  }, [ownerId, scrollKey]);
+  const [listVersion, setListVersion] = useState(0);
+  const [rushCustomer, setRushCustomer] = useState<string | null>(null);
+  const switchTab = (tab: NavTab) => {
+    if (tab === activeTab) window.scrollTo(0, 0);
+    else setSaveToast(null);
+    if (tab !== 'customers') setSelectedCustomerId(null);
+    setActiveTab(tab);
+  };
 
   const [voiceModalOpen, setVoiceModalOpen] = useState(false);
   const [voiceFixedCustomerId, setVoiceFixedCustomerId] = useState<string | null>(null);
@@ -591,7 +607,7 @@ export function App() {
         />
       );
     } else {
-      const showingMobileDetail = !isMdUp && selectedSummary !== null;
+      const showingMobileDetail = activeTab === 'customers' && !isMdUp && selectedSummary !== null;
 
       const renderDetailContent = (summary: NonNullable<typeof selectedSummary>) => (
         <CustomerDetailPage
@@ -629,13 +645,7 @@ export function App() {
       screenContent = (
         <div className="min-h-screen" style={{ backgroundColor: 'var(--bg-app)', color: 'var(--text-main)' }}>
       <TopBar
-        title={
-          showingMobileDetail
-            ? selectedSummary.customer.name
-            : activeTab === 'rush'
-              ? t('nav.rushMode')
-              : shop.shopName
-        }
+        title={showingMobileDetail ? selectedSummary.customer.name : shop.shopName}
         subtitle={showingMobileDetail ? undefined : shop.ownerName}
         showBack={showingMobileDetail}
         onBack={() => setSelectedCustomerId(null)}
@@ -651,18 +661,13 @@ export function App() {
         <SideNav
           activeTab={activeTab}
           overdueCount={dashboardMetrics.overdueCount}
-          onChange={(tab) => {
-            if (tab !== 'customers') {
-              setSelectedCustomerId(null);
-            }
-            setActiveTab(tab);
-          }}
+          onChange={switchTab}
           onAddCustomer={openAddCustomer}
           onAddEntry={() => openAddTransaction(selectedCustomerId, 'gave')}
           onVoiceEntry={() => openVoiceEntry(selectedCustomerId)}
         />
 
-        <main className="min-w-0 flex-1 px-3 pt-2.5 md:px-5 md:pt-4">
+        <main key={shop.id} className="ledger-main min-w-0 flex-1 px-3 pt-2.5 md:px-5 md:pt-4">
           {saveToast && (activeTab === 'customers' || activeTab === 'rush') && (
             <div
               role="status"
@@ -698,11 +703,12 @@ export function App() {
             </div>
           )}
 
-          {showingMobileDetail ? (
-            renderDetailContent(selectedSummary)
-          ) : activeTab === 'rush' ? (
-            <div className="mx-auto max-w-xl">
+          {showingMobileDetail && renderDetailContent(selectedSummary)}
+          <Activity mode={activeTab === 'rush' ? 'visible' : 'hidden'}>
+            <div className="tab-page mx-auto max-w-xl">
               <RushModePage
+                newCustomerId={rushCustomer}
+                consumeCustomer={setRushCustomer}
                 summaries={summaries}
                 customers={customers}
                 onAddCustomer={openAddCustomer}
@@ -718,9 +724,10 @@ export function App() {
                 }}
               />
             </div>
-          ) : activeTab === 'customers' ? (
-            <div className="lg:grid lg:grid-cols-[minmax(360px,460px)_1fr] lg:items-start lg:gap-5">
-              <CustomersPage
+          </Activity>
+          <Activity mode={activeTab === 'customers' && !showingMobileDetail ? 'visible' : 'hidden'}>
+            <div className="tab-page lg:grid lg:grid-cols-[minmax(360px,460px)_1fr] lg:items-start lg:gap-5">
+              <CustomersPage key={listVersion}
                 summaries={summaries}
                 totalMarketPending={dashboardMetrics.totalMarketPending}
                 todayGiven={dashboardMetrics.todayGiven}
@@ -740,7 +747,7 @@ export function App() {
 
               {/* Desktop (1024px+) right-hand split pane */}
               <aside className="hidden lg:sticky lg:top-[76px] lg:block lg:max-h-[calc(100vh-92px)] lg:overflow-y-auto">
-                {selectedSummary ? (
+                {isDesktop && selectedSummary ? (
                   renderDetailContent(selectedSummary)
                 ) : (
                   <div
@@ -763,8 +770,9 @@ export function App() {
                 )}
               </aside>
             </div>
-          ) : activeTab === 'dashboard' ? (
-            <div className="mx-auto max-w-5xl">
+          </Activity>
+          <Activity mode={activeTab === 'dashboard' ? 'visible' : 'hidden'}>
+            <div className="tab-page mx-auto max-w-5xl">
               <DashboardPage
                 summaries={summaries}
                 rows={transactions}
@@ -777,13 +785,16 @@ export function App() {
                 }}
                 onViewOverdue={() => {
                   setSelectedCustomerId(null);
+                  setListVersion(v => v + 1);
+                  scrollPositions.current.delete(ownerId + '/customers');
                   setCustomerFilter('overdue');
                   setActiveTab('customers');
                 }}
               />
             </div>
-          ) : (
-            <div className="mx-auto max-w-5xl">
+          </Activity>
+          <Activity mode={activeTab === 'settings' ? 'visible' : 'hidden'}>
+            <div className="tab-page mx-auto max-w-5xl">
               <SettingsPage
                 onPayeeChange={async upiPayee => { await saveShopPayee(shop.id, upiPayee); scheduleSync(); }}
                 onBiometric={async biometric => { await ledgerRepo.updateSettings({ biometric }); }}
@@ -836,12 +847,17 @@ export function App() {
                 }}
               />
             </div>
+          </Activity>
+          {!showingMobileDetail && (
+            <footer className={activeTab === 'customers' ? 'site-credit with-actions' : 'site-credit'}>
+              <OperatorCredit />
+            </footer>
           )}
         </main>
       </div>
 
       {/* Tablet (768px - 1023px) slide-over detail panel */}
-      {isMdUp && selectedSummary && activeTab === 'customers' && (
+      {isMdUp && !isDesktop && selectedSummary && activeTab === 'customers' && (
         <div
           className="fixed inset-0 z-40 flex justify-end bg-black/45 lg:hidden"
           role="dialog"
@@ -883,10 +899,7 @@ export function App() {
           <BottomNav
             activeTab={activeTab}
             overdueCount={dashboardMetrics.overdueCount}
-            onChange={(tab) => {
-              setSelectedCustomerId(null);
-              setActiveTab(tab);
-            }}
+            onChange={switchTab}
           />
         </>
       )}
@@ -903,9 +916,8 @@ export function App() {
               shopId: shop.id,
               ...data
             });
-            if (activeTab !== 'rush') {
-              setSelectedCustomerId(created.id);
-            }
+            if (activeTab === 'rush') setRushCustomer(created.id);
+            else setSelectedCustomerId(created.id);
           }
           scheduleSync();
         }}

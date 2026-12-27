@@ -20,7 +20,7 @@ export function DashboardPage({
   const overdue = metrics.overdueCount > 0;
   const date = new Intl.DateTimeFormat(i18n.language, {day:'numeric', month:'short', year:'numeric'}).format(new Date());
   return (
-    <div className="summary-view pb-28">
+    <div className="summary-view">
       <header className="page-heading">
         <h2>{t('dashboard.title')}</h2>
         <time>{date}</time>

@@ -1,4 +1,5 @@
-import { ArrowLeft, BookOpen, Check, ChevronDown, Globe } from 'lucide-react';
+import { LedgerLogo } from './Branding';
+import { ArrowLeft, Check, ChevronDown, Globe } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SUPPORTED_LANGUAGES, type AppLanguage } from '../i18n';
@@ -40,7 +41,10 @@ export function TopBar({
       }
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setLangMenuOpen(false);
+      if (e.key === 'Escape') {
+        setLangMenuOpen(false);
+        menuContainerRef.current?.querySelector('button')?.focus();
+      }
     };
     window.addEventListener('pointerdown', onPointerDown);
     window.addEventListener('keydown', onKeyDown);
@@ -51,15 +55,8 @@ export function TopBar({
   }, [langMenuOpen]);
 
   return (
-    <header
-      className="sticky top-0 z-30 shadow-sm"
-      style={{
-        backgroundColor: '#0F766E',
-        color: '#FFFFFF',
-        paddingTop: 'env(safe-area-inset-top)'
-      }}
-    >
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-1.5 md:px-5">
+    <header className="shop-header sticky top-0 z-30">
+      <div className="mx-auto flex max-w-7xl items-center gap-2 px-3 md:px-5">
         <div className="flex min-w-0 flex-1 items-center gap-2.5">
           {showBack && onBack ? (
             <button
@@ -71,24 +68,22 @@ export function TopBar({
               <ArrowLeft className="h-6 w-6" />
             </button>
           ) : (
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F59E0B] text-[#292524] shadow-sm">
-              <BookOpen className="h-5 w-5" aria-hidden="true" />
-            </div>
+            <div className="shop-symbol"><LedgerLogo size={38} /></div>
           )}
 
           <div className="min-w-0 flex-1">
-            <h1 className="truncate text-base font-extrabold leading-tight sm:text-lg">
+            <h1 title={title} className="truncate text-base font-bold sm:text-lg">
               {title ?? t('appName')}
             </h1>
             {!showBack && subtitle && (
-              <p className="truncate text-sm font-medium text-white/90 leading-tight">
+              <p title={subtitle} className="truncate text-xs font-medium text-teal-100 sm:text-sm">
                 {subtitle}
               </p>
             )}
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-2">
           {!showBack && syncState && (
             <SyncStatusBadge state={syncState} onSyncNow={onSyncNow} />
           )}
@@ -101,10 +96,11 @@ export function TopBar({
               aria-haspopup="menu"
               aria-expanded={langMenuOpen}
               aria-label={`${t('settings.language')}: ${currentLangInfo.label}`}
-              className="inline-flex min-h-12 min-w-12 items-center justify-center gap-1 rounded-xl bg-[#F59E0B] px-2 text-sm font-extrabold text-[#292524] shadow-sm transition active:scale-95 sm:px-2.5"
+              className="language-switch"
             >
-              <Globe className="hidden h-4 w-4 shrink-0 sm:inline" aria-hidden="true" />
-              <span>{currentLangInfo.short}</span>
+              <Globe size={16} aria-hidden="true" />
+              <span className="sm:hidden">{currentLangInfo.short}</span>
+              <span className="hidden sm:inline">{currentLangInfo.label}</span>
               <ChevronDown className="h-4 w-4 shrink-0" aria-hidden="true" />
             </button>
 

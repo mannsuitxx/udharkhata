@@ -1,7 +1,8 @@
+import { LedgerLogo, OperatorCredit } from './Branding';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Capacitor, registerPlugin } from '@capacitor/core';
-import { BookOpen, FileText, Printer, QrCode, ReceiptText, X } from 'lucide-react';
+import { FileText, Printer, QrCode, ReceiptText, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { AppSettings, Transaction } from '../types/ledger';
 import { formatINR, getTodayDateString, parseLocalDate } from '../utils/format';
@@ -79,7 +80,7 @@ function Preview({shop,name,phone,rows,balances,receipt,payee,qr,close}: Props &
     const original = document.title;
     try {
       await document.fonts.ready;
-      await sheet.current?.querySelector('img')?.decode();
+      await Promise.all(Array.from(sheet.current?.querySelectorAll('img') ?? [], img => img.decode()));
       document.title = [shop,name,title,receipt?.date || to || getTodayDateString()].join(' - ');
       if (Capacitor.getPlatform() === 'android') await printer.print();
       else window.print();
@@ -110,7 +111,7 @@ function Preview({shop,name,phone,rows,balances,receipt,payee,qr,close}: Props &
     </aside>
     {!invalid && <article className="doc-paper" ref={sheet}>
       <header>
-        <div><BookOpen size={25}/><h1>{shop}</h1></div>
+        <div><LedgerLogo size={42}/><h1>{shop}</h1></div>
         <p>{t('ledger.issued')} · {date(getTodayDateString())}</p>
       </header>
       <div className="doc-who">
@@ -147,6 +148,7 @@ function Preview({shop,name,phone,rows,balances,receipt,payee,qr,close}: Props &
             <b>{formatINR(Math.abs(closing))}</b></div>
         </footer>
       </>}
+      <OperatorCredit />
     </article>}
   </div>;
 }

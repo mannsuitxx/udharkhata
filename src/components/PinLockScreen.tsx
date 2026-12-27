@@ -1,5 +1,6 @@
+import { LedgerLogo, OperatorCredit } from './Branding';
 import { authenticateBiometric, nativeAndroid } from '../utils/biometric';
-import { Delete, Lock } from 'lucide-react';
+import { Delete } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { hashPin } from '../utils/pinHash';
@@ -43,16 +44,11 @@ export function PinLockScreen({ biometric, expectedPinHash, onUnlock }: PinLockS
 
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center p-6"
+      className="fixed inset-0 z-50 flex flex-col items-center justify-safe-center overflow-auto p-6"
       style={{ backgroundColor: 'var(--bg-app)', color: 'var(--text-main)' }}
     >
       <div className="w-full max-w-xs text-center">
-        <div
-          className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl shadow-md"
-          style={{ backgroundColor: '#0F766E', color: '#FFFFFF' }}
-        >
-          <Lock className="h-8 w-8" />
-        </div>
+        <div className="mb-4"><LedgerLogo size={56} /></div>
 
         <h1 className="text-xl font-bold">{t('appName')}</h1>
         <p className="mt-1 text-sm" style={{ color: 'var(--text-muted)' }}>
@@ -112,6 +108,7 @@ export function PinLockScreen({ biometric, expectedPinHash, onUnlock }: PinLockS
             );
           })}
         </div>
+        <div className="mt-4"><OperatorCredit /></div>
       </div>
     </div>
   );

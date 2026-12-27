@@ -143,13 +143,13 @@ export function CustomerModal({
             <label htmlFor="cust-note" className="mb-1.5 block text-sm font-bold">
               {t('customers.note')}
             </label>
-            <input
+            <textarea
               id="cust-note"
-              type="text"
+              rows={2}
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder={t('customers.notePlaceholder')}
-              className="min-h-12 w-full rounded-xl border px-3.5 text-base"
+              className="min-h-16 resize-y py-2 w-full rounded-xl border px-3.5 text-base"
               style={{
                 backgroundColor: 'var(--bg-app)',
                 borderColor: 'var(--border-subtle)',

@@ -188,7 +188,8 @@ export function CustomersPage({
   }
 
   return (
-    <div className="pb-40 md:pb-6">
+    <div className="pb-1 min-w-0">
+      <header className="page-heading"><h2>{t('nav.customers')}</h2><button className="heading-action" onClick={onAddFirstCustomer}><UserPlus size={17} />{t('actions.addCustomer')}</button></header>
       {/* Sync failed / Offline banners (non-sticky so list keeps max height) */}
       {syncState === 'failed' && (
         <div
@@ -282,7 +283,7 @@ export function CustomersPage({
 
       {/* Sticky Search + Filter Chips + Sort Icon */}
       <div
-        className="sticky top-[60px] z-20 -mx-3 px-3 pt-1 pb-2 md:top-[60px]"
+        className="sticky top-[calc(60px+env(safe-area-inset-top))] z-20 -mx-3 px-3 pt-1 pb-2"
         style={{ backgroundColor: 'var(--bg-app)' }}
       >
         <div className="flex items-center gap-2">
@@ -469,9 +470,7 @@ export function CustomersPage({
         <>
         <div className="flex items-center justify-between gap-2 text-sm">
           <h2 className="font-bold">{sortOptions.find(opt => opt.id === sortBy)?.label} · {filtered.length}</h2>
-          <button className="flex min-h-12 items-center gap-2 font-bold text-[var(--primary)]" onClick={onAddFirstCustomer}>
-            <UserPlus size={18}/>{t('actions.addCustomer')}
-          </button>
+
         </div>
         <ul className="customer-book">
           {filtered.map((item) => {

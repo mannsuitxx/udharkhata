@@ -1,3 +1,4 @@
+import { OperatorCredit } from './Branding';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -170,7 +171,7 @@ export function SplashScreen({
           }`}
           style={{ color: 'var(--text-muted)' }}
         >
-          {t('splash.developedBy')}
+          <OperatorCredit />
         </p>
 
         {/* Slow loading (>1.5s): one simple spinner + message */}

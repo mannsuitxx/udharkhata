@@ -42,7 +42,7 @@ export function SideNav({
 
   return (
     <aside
-      className="hidden shrink-0 border-r md:flex md:w-24 md:flex-col md:justify-between md:py-4 lg:w-60 lg:px-3"
+      className="shop-rail hidden shrink-0 border-r md:flex md:w-24 md:flex-col md:justify-between md:py-4 lg:w-60 lg:px-3"
       style={{
         backgroundColor: 'var(--bg-card)',
         borderColor: 'var(--border-subtle)'

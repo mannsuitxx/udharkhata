@@ -26,7 +26,7 @@ export function WebsiteUpdates() {
         if (!field.isConnected || (field instanceof HTMLInputElement && !field.value)) changed.delete(field);
       }
       return changed.size > 0 || !!document.querySelector(
-        '[role="dialog"], [aria-modal="true"], [aria-busy="true"], input:focus, textarea:focus, [contenteditable="true"]:focus'
+        '[data-draft="true"], [role="dialog"], [aria-modal="true"], [aria-busy="true"], input:focus, textarea:focus, [contenteditable="true"]:focus'
       ) || /[?#&](code|access_token|token_hash)=/.test(location.href);
     };
     const apply = () => {

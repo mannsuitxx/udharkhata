@@ -3,7 +3,7 @@ import { createServer } from 'vite';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import jsQR from 'jsqr';
-import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { PNG } from 'pngjs';
 
 process.env.VITE_SUPABASE_URL = 'https://ledger.invalid';
@@ -12,12 +12,17 @@ const server = await createServer({server:{host:'127.0.0.1',port:5214,open:false
 await server.listen();
 const origin = server.resolvedUrls.local[0];
 async function verifyPdf(expected) {
-  const data = new Uint8Array(await page.pdf({format:'A4'}));
+  await page.locator('.doc-paper .ledger-logo').evaluate(img=>img.decode());
+  const path = process.env.SCREENSHOTS ? (expected === 'Receipt' ? 'dist/receipt.pdf' : 'dist/statement.pdf') : undefined;
+  const data = new Uint8Array(await page.pdf({format:'A4',path}));
   const task = getDocument({data, useSystemFonts:true});
   const pdf = await task.promise;
   const content = await (await pdf.getPage(1)).getTextContent();
   const text = content.items.map(item => item.str).join(' ');
   for (const value of ['Example Store', 'Test Customer', expected]) assert.ok(text.includes(value),text);
+  assert.match(text.replace(/\s+/g,' '),/Developed and operated by autocept.dev/);
+  const ops = await (await pdf.getPage(1)).getOperatorList();
+  assert.ok(ops.fnArray.includes(OPS.paintImageXObject),'Missing PDF logo');
   assert.ok(!text.includes('Collection plan'));
   await task.destroy();
 }
@@ -44,7 +49,7 @@ try {
     localStorage.setItem('udhaar_khata_lang','en');
     await db.settings.put({...DEFAULT_SETTINGS,language:'en',ttsEnabled:false,activeOwnerId:ownerId,activeShopId:shopId});
     await db.shops.put({...base,id:shopId,ownerId,shopName:'Example Store',ownerName:'Sample',overdueDays:30,language:'en'});
-    await db.customers.put({...base,id:customerId,shopId,name:'Test Customer',phone:'9000000000'});
+    await db.customers.put({...base,id:customerId,shopId,name:'Test Customer',phone:'9000000000',note:'Regular customer'});
     for (const deletedAt of [null,3]) await db.transactions.put({...base,id:crypto.randomUUID(),customerId,shopId,
       date:'2026-12-01',amount:deletedAt?50:1800,type:'gave',deletedAt});
   });
@@ -52,7 +57,10 @@ try {
   const click=label=>page.getByText(label,{exact:true}).filter({visible:true}).first().click();
   const inspect = async name => {
     await page.evaluate(() => document.fonts.ready);
-    if (process.env.SCREENSHOTS) await page.screenshot({path:'dist/'+name+'.png'});
+    const credit = page.locator('.operator-credit:visible').first();
+    assert.equal(await credit.innerText(),'Developed and operated by autocept.dev');
+    assert.equal(await credit.locator('a').getAttribute('href'),'https://autocept.dev/');
+    if (process.env.SCREENSHOTS) await page.screenshot({animations:'disabled',path:'dist/'+name+'.png'});
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth), name);
   };
   await page.locator('.customer-book').waitFor();
@@ -60,14 +68,24 @@ try {
   await inspect('home');
   await click('Test Customer');
   await inspect('account');
+  await page.evaluate(()=>document.documentElement.classList.add('dark'));
+  await inspect('customer-dark');
+  await page.evaluate(()=>document.documentElement.classList.remove('dark'));
+  assert.equal(await page.locator('.customer-note p').innerText(),'Regular customer');
+  await page.locator('.reminder-preview summary').click();
+  await page.locator('.reminder-body a').scrollIntoViewIfNeeded();
+  await page.evaluate(()=>document.documentElement.classList.add('dark'));
+  await inspect('note-dark');
+  await page.evaluate(()=>document.documentElement.classList.remove('dark'));
+  await page.locator('.reminder-preview summary').click();
   await click('Collect by QR');
-  await page.getByText('Set up UPI').waitFor();
-  await page.getByLabel('UPI ID',{exact:true}).fill('sample@bank');
-  await page.getByLabel('Registered payee name').fill('Example Store');
-  await page.locator('form').filter({hasText:'Amount QR'}).getByRole('button',{name:'Save'}).click();
+  await page.getByRole('heading',{name:'Set up UPI'}).waitFor();
+  await page.getByLabel('UPI ID',{exact:true}).filter({visible:true}).fill('sample@bank');
+  await page.getByLabel('Registered payee name').filter({visible:true}).fill('Example Store');
+  await page.locator('form:visible').filter({hasText:'Amount QR'}).getByRole('button',{name:'Save'}).click();
   await page.getByAltText('UPI QR code').waitFor();
   await page.getByRole('dialog').locator('input').fill('100');
-  const draft = new URL(await page.getByText('WhatsApp message',{exact:true}).getAttribute('href'));
+  const draft = new URL(await page.getByRole('dialog').getByText('WhatsApp message',{exact:true}).getAttribute('href'));
   assert.equal(draft.searchParams.get('text'),'Please pay ₹100\nPayee · Example Store\nUPI ID · sample@bank');
   await inspect('qr');
   await click('Cancel');
@@ -75,7 +93,7 @@ try {
   await click('Test Customer');
   await click('Collect by QR');
   await page.getByAltText('UPI QR code').waitFor();
-  await page.getByText('Example Store · sample@bank').waitFor();
+  await page.getByRole('dialog').getByText('Example Store · sample@bank').waitFor();
   await click('Cancel');
   await click('Collection plan');
   await page.locator('[name=limit]').fill('1900');
@@ -101,7 +119,7 @@ try {
   const url=new URL(jsQR(png.data,png.width,png.height).data);
   assert.equal(url.searchParams.get('am'),'1800.00');
   assert.equal(url.searchParams.get('pa'),'sample@bank');
-  assert.match(await page.getByText('WhatsApp message',{exact:true}).getAttribute('href'),/wa.me\/919000000000/);
+  assert.match(await page.getByRole('dialog').getByText('WhatsApp message',{exact:true}).getAttribute('href'),/wa.me\/919000000000/);
   await click('Cancel');
   assert.equal(await page.evaluate(async()=> (await import('/src/db/dexie.ts')).db.transactions.count()),2);
   await click('₹500');
@@ -131,7 +149,7 @@ try {
   await click('Summary');
   await click('Monthly report');
   await page.locator('input[type=month]').fill('2026-12');
-  await page.getByText('₹1,850',{exact:true}).first().waitFor();
+  await page.locator('.monthly').getByText('₹1,850',{exact:true}).waitFor();
   assert.equal(await page.locator('.plan-list time').getAttribute('datetime'),'2026-12-28');
   const age = await page.locator('.aging').innerText();
   await page.locator('#report-month').fill('2010-01');
@@ -155,7 +173,7 @@ try {
   assert.match(await page.locator('.sync-panel').innerText(),/Offline/);
   const upi = page.locator('.preferences summary').filter({hasText:'sample@bank'});
   await upi.click();
-  assert.equal(await page.getByLabel('UPI ID',{exact:true}).inputValue(),'sample@bank');
+  assert.equal(await page.getByLabel('UPI ID',{exact:true}).filter({visible:true}).inputValue(),'sample@bank');
   await upi.click();
   await page.setViewportSize({width:360,height:760});
   await inspect('settings');
@@ -180,9 +198,16 @@ try {
   await inspect('rush');
   const picker = page.locator('#rush-customer');
   assert.equal(await picker.inputValue(),'');
-  await picker.selectOption({index:1});
+  await picker.fill('0000');
+  await page.locator('.rush-matches button').first().click();
   await page.locator('.rush-view').getByText('₹100',{exact:true}).click();
   assert.match(await page.locator('.balance-preview').innerText(), /1,450/);
+  await inspect('rush-filled');
+  await page.locator('.shop-tabs').getByText('Summary').click();
+  await page.locator('.summary-view').waitFor();
+  await page.locator('.shop-tabs').getByText('Rush Mode').click();
+  assert.equal(await page.locator('#rush-amount').inputValue(),'100');
+  assert.match(await page.locator('.chosen-customer').innerText(), /Test Customer/);
   await page.getByText('Save & Next',{exact:true}).dblclick();
   await page.waitForFunction(()=>document.querySelector('#rush-customer')?.value==='');
   assert.equal(await page.evaluate(async()=> (await import('/src/db/dexie.ts')).db.transactions.count()),4);
@@ -190,7 +215,15 @@ try {
   await page.locator('#customer-search').fill('0000');
   await click('Test Customer');
   await page.locator('.reminder-preview summary').click();
+  await page.waitForFunction(()=>document.querySelector('.reminder-body a')?.getBoundingClientRect().bottom <= innerHeight-78);
+  await inspect('reminder');
+  const reminder = page.locator('.reminder-preview');
+  assert.equal(await reminder.locator('img').count(),0);
+  await reminder.locator('textarea').fill('Please pay ₹100');
   const message = await page.locator('.reminder-preview a[href*="wa.me"]').first().getAttribute('href');
+  assert.equal(new URL(message).searchParams.get('text'),'Please pay ₹100');
+  await reminder.getByText('Reset message').click();
+  assert.match(await reminder.locator('textarea').inputValue(),/1,450/);
   assert.ok(!decodeURIComponent(message).includes('upi://'));
   await page.locator('.reminder-preview summary').click();
   await page.evaluate(async () => {
@@ -209,6 +242,7 @@ try {
   const last = (await (await doc.getPage(doc.numPages)).getTextContent()).items.map(i=>i.str).join(' ');
   assert.match(last,/1,540/);
   assert.match(last,/sample@bank/);
+  assert.match(last,/autocept.dev/);
   await multi.destroy();
   await page.keyboard.press('Escape');
   await page.evaluate(async () => {
@@ -263,6 +297,35 @@ try {
     return result;
   });
   assert.deepEqual(payees,['sample@bank','sample@bank','sample@bank',null,'old@bank','new@bank','new@bank']);
+  // Render a standalone Gujarati header in the existing Vite test page.
+  await page.evaluate(()=>{ document.getElementById('root').hidden=true; });
+  await page.evaluate(async () => {
+    const {default:{createElement}}=await import('/node_modules/.vite/deps/react.js');
+    const {default:{createRoot}}=await import('/node_modules/.vite/deps/react-dom_client.js');
+
+    const {TopBar}=await import('/src/components/TopBar.tsx');
+    const {default:i18n}=await import('/src/i18n/index.ts');
+    const {db}=await import('/src/db/dexie.ts');
+    await db.settings.update('default',{language:'gu'});
+    await i18n.changeLanguage('gu');
+    const container=document.body.appendChild(document.createElement('div'));
+    container.id='header-test';
+    createRoot(container).render(createElement(TopBar,{
+      title:'Test tea stall',subtitle:'Shop owner',syncState:'synced',onLanguageChange:lang=>db.settings.update('default',{language:lang})
+    }));
+  });
+  await page.locator('#header-test .shop-sync').getByText('સિંક થયું').waitFor();
+  for (const width of [320,360,390,768]) {
+    await page.setViewportSize({width,height:760});
+    assert.ok(await page.locator('#header-test .shop-header').evaluate(el=>el.scrollWidth<=innerWidth && el.offsetHeight===60));
+    if (process.env.SCREENSHOTS) await page.locator('#header-test .shop-header').screenshot({path:'dist/header-'+width+'.png'});
+  }
+  await page.locator('#header-test .language-switch').click();
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('#header-test .language-switch').getAttribute('aria-expanded'),'false');
+  await page.locator('#header-test .language-switch').click();
+  await click('English');
+  await page.locator('#header-test .shop-sync').getByText('Synced').waitFor();
   assert.deepEqual(errors,[]);
   console.log('Offline Chromium smoke passed: settings, planner, QR, partial payment, receipt, statement, recovery, monthly report, duplicate tap, Rush reset, multi-page PDF, advance and long name');
 } catch (e) {

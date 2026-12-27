@@ -1,4 +1,4 @@
-import { Store } from 'lucide-react';
+import { LedgerLogo, OperatorCredit } from '../components/Branding';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SUPPORTED_LANGUAGES, type AppLanguage } from '../i18n';
@@ -53,9 +53,7 @@ export function ShopSetupPage({
         style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-subtle)' }}
       >
         <div className="mb-5 text-center">
-          <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#0F766E] text-white">
-            <Store className="h-7 w-7" />
-          </div>
+          <div className="mb-3"><LedgerLogo size={56} /></div>
           <h1 className="text-xl font-extrabold">{t('shop.setupTitle')}</h1>
           <p className="mt-1 text-sm" style={{ color: 'var(--text-muted)' }}>
             {t('shop.setupSubtitle')}
@@ -150,6 +148,7 @@ export function ShopSetupPage({
             {t('shop.startUsing')}
           </button>
         </form>
+        <div className="mt-4"><OperatorCredit /></div>
       </div>
     </div>
   );

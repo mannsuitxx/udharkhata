@@ -1,4 +1,4 @@
-import { PaymentCode } from '../components/Upi';
+import { OperatorCredit } from '../components/Branding';
 import { Plan } from '../components/Plan';
 import { Documents } from '../components/Documents';
 import { runningBalances } from '../utils/collections';
@@ -8,7 +8,9 @@ import {
   QrCode,
   Edit3,
   MessageSquare,
+  ExternalLink,
   Phone,
+  StickyNote,
   Trash2
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -42,7 +44,7 @@ export function CustomerDetailPage({
   onDeleteCustomer
 }: CustomerDetailPageProps) {
   const { t, i18n } = useTranslation();
-  const [sharing, setSharing] = useState(false);
+  const [edited, setEdited] = useState<{original: string; text: string}>();
   const [confirmDeleteCustomer, setConfirmDeleteCustomer] = useState(false);
 
   const sortedTransactions = useMemo(() => {
@@ -56,6 +58,7 @@ export function CustomerDetailPage({
   const balances = useMemo(() => runningBalances(sortedTransactions), [sortedTransactions]);
   const phone = customer.phone?.replace(/\D/g, '') ?? '';
   const reminder = t('tools.reminder', { name: customer.name, shop: shopName, amount: formatINR(summary.pending) });
+  const message = edited?.original === reminder ? edited.text : reminder;
   const documentProps = { phone: customer.phone, payee, qr, shop: shopName, name: customer.name, rows: sortedTransactions, balances };
 
   return (
@@ -74,17 +77,12 @@ export function CustomerDetailPage({
             {customer.phone && (
               <a
                 href={`tel:${customer.phone}`}
-                className="mt-1 inline-flex min-h-9 items-center gap-1.5 text-sm font-semibold underline-offset-2 hover:underline"
+                className="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold underline-offset-2 hover:underline"
                 style={{ color: 'var(--primary)' }}
               >
                 <Phone className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>{customer.phone}</span>
               </a>
-            )}
-            {customer.note && (
-              <p className="mt-1 text-sm" style={{ color: 'var(--text-muted)' }}>
-                {customer.note}
-              </p>
             )}
           </div>
 
@@ -109,6 +107,16 @@ export function CustomerDetailPage({
             </button>
           </div>
         </div>
+
+        {customer.note?.trim() && (
+          <aside className="customer-note">
+            <StickyNote size={18} aria-hidden="true" />
+            <div>
+              <strong>{t('customers.noteLabel')}</strong>
+              <p>{customer.note}</p>
+            </div>
+          </aside>
+        )}
 
         {/* Big Pending Amount */}
         <div
@@ -139,19 +147,31 @@ export function CustomerDetailPage({
           </button>}
           <Documents {...documentProps} />
         </div>
-        {summary.pending > 0 && <details className="reminder-preview" onToggle={e => setSharing(e.currentTarget.open)}><summary><MessageSquare size={18}/>{t('actions.remind')} · WhatsApp</summary>
-          <p>{reminder}</p><a
-          href={'https://wa.me/' + (phone.length === 10 ? '91' + phone : phone) + '?text=' + encodeURIComponent(reminder)}
-          target="_blank" rel="noopener noreferrer"
-          className="mt-1 flex min-h-11 items-center justify-center gap-2 text-sm font-semibold"
-          style={{ color: 'var(--primary)' }}>
-          <MessageSquare className="size-4" />{t('actions.remind')} · WhatsApp
-        </a>
-          {sharing && <div className="grid gap-2 text-center">
-            <Documents {...documentProps} />
-            {(payee || qr) && <PaymentCode key={customer.id} payee={payee} fallback={qr} phone={customer.phone} amount={summary.pending} />}
-          </div>}
-        </details>}
+        {summary.pending > 0 && (
+          <details className="reminder-preview" onToggle={event => {
+            const panel = event.currentTarget;
+            if (panel.open && panel.getBoundingClientRect().bottom > window.innerHeight - 96) {
+              panel.scrollIntoView({block:'start'});
+            }
+          }}>
+            <summary><MessageSquare size={18}/>{t('ledger.textOnly')}</summary>
+            <div className="reminder-body">
+              <div className="reminder-target">
+                <strong>{customer.name}</strong>
+                {phone && <span>{customer.phone}</span>}
+              </div>
+              <textarea rows={4} aria-label={t('ledger.textOnly')} value={message}
+                onChange={event=>setEdited({original:reminder, text:event.target.value})}/>
+              {message !== reminder && <button className="restore-reminder" onClick={()=>setEdited(undefined)}>
+                {t('tools.resetReminder')}
+              </button>}
+              <a href={message.trim() ? 'https://wa.me/' + (phone.length === 10 ? '91' + phone : phone) + '?text=' + encodeURIComponent(message.trim()) : undefined}
+                aria-disabled={!message.trim()} target="_blank" rel="noopener noreferrer">
+                {t('tools.openWhatsApp')}<ExternalLink size={17}/>
+              </a>
+            </div>
+          </details>
+        )}
       </section>
 
       {/* Transaction Timeline */}
@@ -245,6 +265,7 @@ export function CustomerDetailPage({
         )}
       </section>
 
+      <OperatorCredit />
       {/* Two Large Action Buttons: Gave & Received */}
       <div className="entry-bar grid grid-cols-2 gap-2">
         <button

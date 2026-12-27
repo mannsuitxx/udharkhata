@@ -25,6 +25,8 @@
     "details": "Details"
   },
   "tools": {
+    "openWhatsApp": "Open WhatsApp",
+    "resetReminder": "Reset message",
     "reminder": "Hello {{name}}, your outstanding balance at {{shop}} is {{amount}}. Please arrange payment. Thank you.",
     "plan": "Collection plan",
     "limit": "Credit limit",
@@ -65,7 +67,6 @@
   "appName": "Udhaar Khata",
   "tagline": "Simple shop udhaar book",
   "splash": {
-    "developedBy": "Developed by Autocept Team",
     "loading": "Loading your khata...",
     "startupError": "Could not start the app. Please try again."
   },
@@ -119,6 +120,7 @@
     "namePlaceholder": "e.g. Ramesh Bhai",
     "phone": "Phone Number (Optional)",
     "phonePlaceholder": "e.g. 98765 43210",
+    "noteLabel": "Customer note",
     "note": "Note (Optional)",
     "notePlaceholder": "e.g. Near temple, regular buyer",
     "editCustomer": "Edit Customer",

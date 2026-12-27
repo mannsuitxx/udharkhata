@@ -25,6 +25,8 @@
     "details": "विवरण"
   },
   "tools": {
+    "openWhatsApp": "WhatsApp खोलें",
+    "resetReminder": "मूल संदेश",
     "reminder": "नमस्ते {{name}}, {{shop}} में आपका {{amount}} बकाया है। कृपया भुगतान करें। धन्यवाद।",
     "plan": "वसूली योजना",
     "limit": "उधार सीमा",
@@ -65,7 +67,6 @@
   "appName": "उधार खाता",
   "tagline": "दुकान का आसान उधार खाता",
   "splash": {
-    "developedBy": "Autocept टीम द्वारा विकसित",
     "loading": "आपका खाता लोड हो रहा है...",
     "startupError": "ऐप शुरू नहीं हो सका। कृपया फिर कोशिश करें।"
   },
@@ -119,6 +120,7 @@
     "namePlaceholder": "जैसे: रमेश भाई",
     "phone": "मोबाइल नंबर (वैकल्पिक)",
     "phonePlaceholder": "जैसे: 98765 43210",
+    "noteLabel": "ग्राहक का नोट",
     "note": "नोट (वैकल्पिक)",
     "notePlaceholder": "जैसे: मंदिर के पास, रोज़ के ग्राहक",
     "editCustomer": "ग्राहक बदलें",

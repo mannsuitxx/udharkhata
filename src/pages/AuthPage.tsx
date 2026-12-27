@@ -1,6 +1,7 @@
+import { LedgerLogo, OperatorCredit } from '../components/Branding';
 import { Browser } from '@capacitor/browser';
 import { Capacitor } from '@capacitor/core';
-import { AlertCircle, BookOpen, CheckCircle2, Mail, MailCheck, ShieldCheck } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Mail, MailCheck, ShieldCheck } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SUPPORTED_LANGUAGES, type AppLanguage } from '../i18n';
@@ -144,9 +145,7 @@ export function AuthPage({ onLanguageChange }: AuthPageProps) {
       {/* Main Card */}
       <div className="mx-auto w-full max-w-md">
         <div className="mb-6 text-center">
-          <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#0F766E] text-white shadow-md">
-            <BookOpen className="h-8 w-8" />
-          </div>
+          <div className="mb-3"><LedgerLogo size={64} /></div>
           <h1 className="text-2xl font-black">{t('appName')}</h1>
           <p className="mt-1 text-sm" style={{ color: 'var(--text-muted)' }}>
             {t('tagline')}
@@ -314,6 +313,7 @@ export function AuthPage({ onLanguageChange }: AuthPageProps) {
           <ShieldCheck className="h-4 w-4 shrink-0" />
           <span>{t('auth.privateAccountNote')}</span>
         </div>
+        <OperatorCredit />
       </div>
     </div>
   );

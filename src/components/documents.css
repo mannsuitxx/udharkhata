@@ -77,3 +77,12 @@ body:has(.ledger-print) { overflow:hidden }
   .doc-paper thead { display:table-header-group }
   .doc-totals { break-after:avoid }
 }
+
+.doc-paper header>div {min-width:0;max-width:100%}
+.doc-paper header h1 {min-width:0}
+.doc-paper .operator-credit {border-top:1px solid #d9e4e4;padding-top:12px;margin-top:20px;color:#50646a;break-inside:avoid}
+.doc-paper .operator-credit a {color:#075e56;text-decoration:none}
+@media print {
+  .doc-paper footer,.doc-record {break-after:avoid}
+  .doc-paper .operator-credit {font-size:9pt}
+}

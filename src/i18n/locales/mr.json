@@ -25,6 +25,8 @@
     "details": "तपशील"
   },
   "tools": {
+    "openWhatsApp": "WhatsApp उघडा",
+    "resetReminder": "मूळ संदेश",
     "reminder": "नमस्कार {{name}}, {{shop}} येथे तुमची {{amount}} थकबाकी आहे. कृपया पैसे भरा. धन्यवाद.",
     "plan": "वसुली योजना",
     "limit": "उधार मर्यादा",
@@ -65,7 +67,6 @@
   "appName": "उधार खाते",
   "tagline": "दुकानाचे सोपे उधार खाते",
   "splash": {
-    "developedBy": "Autocept टीमने विकसित केले",
     "loading": "तुमचे खाते लोड होत आहे...",
     "startupError": "ॲप सुरू होऊ शकले नाही. कृपया पुन्हा प्रयत्न करा."
   },
@@ -119,6 +120,7 @@
     "namePlaceholder": "उदा. रमेश भाऊ",
     "phone": "फोन नंबर (ऐच्छिक)",
     "phonePlaceholder": "उदा. 98765 43210",
+    "noteLabel": "ग्राहकाची नोंद",
     "note": "नोंद (ऐच्छिक)",
     "notePlaceholder": "उदा. मंदिराजवळ, नेहमीचे ग्राहक",
     "editCustomer": "ग्राहक बदला",

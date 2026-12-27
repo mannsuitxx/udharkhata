@@ -1,3 +1,4 @@
+import { OperatorCredit } from '../components/Branding';
 import { CheckCircle2, Download, Globe, Smartphone } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { TopBar } from '../components/TopBar';
@@ -106,6 +107,7 @@ export function DownloadPage({ onLanguageChange, onOpenWebApp }: DownloadPagePro
             {t('download.openWebApp')}
           </button>
         </section>
+        <OperatorCredit />
       </main>
     </div>
   );

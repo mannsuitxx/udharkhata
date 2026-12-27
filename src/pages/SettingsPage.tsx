@@ -187,7 +187,7 @@ export function SettingsPage({
   const stateLabel = (enabled: boolean) => t(enabled ? 'settings.on' : 'settings.off');
 
   return (
-    <div className="settings-view pb-28">
+    <div className="settings-view">
       <header className="page-heading"><h2>{t('settings.title')}</h2></header>
       <section className="sync-panel" data-state={syncState}>
         {syncState === 'offline' ? <WifiOff aria-hidden="true"/> : <Cloud aria-hidden="true"/>}

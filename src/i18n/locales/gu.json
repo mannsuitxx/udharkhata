@@ -25,6 +25,8 @@
     "details": "વિગત"
   },
   "tools": {
+    "openWhatsApp": "WhatsApp ખોલો",
+    "resetReminder": "મૂળ સંદેશ",
     "reminder": "નમસ્તે {{name}}, {{shop}} માં તમારા {{amount}} બાકી છે. કૃપા કરીને ચુકવણી કરો. આભાર.",
     "plan": "વસૂલાત યોજના",
     "limit": "ઉધાર મર્યાદા",
@@ -65,7 +67,6 @@
   "appName": "ઉધાર ખાતા",
   "tagline": "દુકાનનું સરળ ઉધાર ખાતું",
   "splash": {
-    "developedBy": "Autocept ટીમ દ્વારા વિકસિત",
     "loading": "તમારું ખાતું લોડ થઈ રહ્યું છે...",
     "startupError": "એપ શરૂ થઈ શકી નથી. કૃપા કરીને ફરી પ્રયાસ કરો."
   },
@@ -119,6 +120,7 @@
     "namePlaceholder": "દા.ત. રમેશ ભાઈ",
     "phone": "મોબાઇલ નંબર (મરજિયાત)",
     "phonePlaceholder": "દા.ત. 98765 43210",
+    "noteLabel": "ગ્રાહકની નોંધ",
     "note": "નોંધ (મરજિયાત)",
     "notePlaceholder": "દા.ત. મંદિર પાસે, કાયમી ગ્રાહક",
     "editCustomer": "ગ્રાહકની માહિતી બદલો",

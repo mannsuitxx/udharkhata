@@ -1,3 +1,4 @@
+import { OperatorCredit } from './Branding';
 import { BalancePreview } from './BalancePreview';
 import { PaymentCode, PayeeForm } from './Upi';
 import type { AppSettings } from '../types/ledger';
@@ -182,6 +183,7 @@ export function TransactionModal({
             </button>
           </> : <p role="status">{t('transaction.amountRequired')}</p>}
           <button className="min-h-11 w-full font-bold" disabled={saving} onClick={cancel}>{t('actions.cancel')}</button>
+          <OperatorCredit />
         </section>
       </div>
     );
