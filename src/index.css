@@ -406,8 +406,7 @@ textarea:focus-visible {
 .preferences summary {min-height:60px;padding:12px 18px}
 .preferences[open] summary {color:var(--primary)}
 .preferences>section {box-shadow:none;border:none!important}
-.settings-view,.summary-view,.rush-view {max-width:760px;margin-inline:auto;overflow-wrap:anywhere}
-.settings-view h2,.summary-view h2 {font-size:1.5rem;margin-bottom:16px}
+.rush-view {max-width:760px;margin-inline:auto;overflow-wrap:anywhere}
 .save-notice {position:sticky;top:72px;z-index:25;overflow-wrap:anywhere}
 @media(min-width:768px) {
   .account-view {min-height:calc(100dvh - 105px)}
@@ -418,5 +417,104 @@ textarea:focus-visible {
   .entry-sheet {padding:12px}
   .entry-sheet [role=group] button {font-size:1.3rem}
   .entry-bar button span {font-size:.83rem}
-  .summary-view .grid-cols-2>div {padding:12px}
+}
+
+.settings-view,.summary-view {max-width:960px;margin:auto;overflow-wrap:anywhere}
+.page-heading,.sync-panel,.overdue-link,.report-row,.due-now,.report-panel h3 {
+  display:flex;align-items:center;gap:10px
+}
+.page-heading {justify-content:space-between;margin:4px 0 14px}
+.page-heading h2 {font-size:clamp(1.35rem,3vw,1.65rem);font-weight:800;letter-spacing:-.025em}
+.page-heading time,.settings-columns h3,.empty-report,.report-row small,.preferences summary small,.sync-panel small {
+  display:block;color:var(--text-muted);font-size:.81rem;font-weight:500
+}
+.page-heading time {text-align:right}
+.sync-panel,.report-panel,.overdue-link {
+  background:var(--bg-card);border-radius:17px;border:1px solid var(--border-subtle);padding:16px;min-width:0
+}
+.sync-panel {margin-bottom:14px}
+.sync-panel>svg,.preferences summary>svg,.report-panel h3 svg {
+  color:var(--primary);flex:none
+}
+.sync-panel>div {flex:1}
+.sync-panel[data-state=failed] :is(strong,svg) {color:var(--due)}
+.sync-panel button {display:flex;gap:6px;align-items:center;justify-content:center;background:var(--primary);color:var(--primary-text);padding:0 12px;min-height:48px;border-radius:12px;font-size:.85rem;font-weight:700}
+.settings-columns {display:grid;gap:18px;margin:18px 0}
+.settings-columns>div {min-width:0}
+.settings-columns h3 {font-weight:750;margin:0 4px 8px}
+.preferences {border-radius:0;scroll-margin-top:76px}
+.preferences+.preferences {border-top:none}
+.preferences:first-of-type {border-radius:16px 16px 0 0}
+.preferences:last-of-type {border-radius:0 0 16px 16px}
+.preferences summary {padding:14px;gap:12px;font-size:.95rem;scroll-margin-top:78px}
+.preferences summary>svg {padding:9px;width:38px;height:38px;border-radius:12px;background:var(--bg-subtle)}
+.preferences summary>span {min-width:0}
+.preferences summary::after {margin-right:4px;color:var(--text-muted)}
+.preferences input[type=range] {max-width:100%}
+.preferences summary small {margin-top:2px}
+.preferences[open] {box-shadow:inset 3px 0 var(--primary)}
+.preferences[open] summary {border-bottom:1px solid var(--border-subtle);margin-bottom:8px}
+.preferences section {background:transparent!important}
+.preferences form {border-top:0;padding-top:0}
+.preferences button,.preferences input {scroll-margin-block:88px}
+.preferences input:not([type=range],[type=checkbox],[type=file]) {min-width:0;min-height:48px;border-color:var(--border-subtle);background:var(--bg-app);font-size:1rem}
+.preferences input[type=file] {max-width:100%}
+.signout-row {max-width:100%}
+.overview {padding:20px;display:grid;align-items:center;gap:16px;font-size:.85rem;font-weight:600}
+.overview strong {display:block;font-size:clamp(1.7rem,5vw,2.25rem);letter-spacing:-.03em}
+.cash-flow,.month-figures {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.cash-flow {border-top:1px solid #ffffff40;padding-top:14px}
+.cash-flow>div {display:flex;flex-direction:column;justify-content:space-between}
+.cash-flow span {display:flex;align-items:center;gap:5px;font-size:.8rem}
+.cash-flow svg,.report-row svg,.overdue-link svg {flex:none}
+.cash-flow>div:first-child svg {stroke:#8dffcc}
+.cash-flow>div:last-child svg {stroke:#ffbe90}
+.cash-flow b,.month-figures b {display:block;font-size:1.16rem;margin-top:3px}
+.overdue-link {width:100%;margin:12px 0;text-align:left;font-size:.94rem;font-weight:700}
+.overdue-link span {flex:1}
+.overdue-link small {display:block;font-weight:500;color:var(--text-muted)}
+.overdue-link b {font-size:1.35rem}
+.overdue-link>svg:first-child {color:var(--paid)}
+.overdue-link[data-overdue=true] :is(b,svg) {color:var(--due)}
+.report-grid {display:grid;gap:12px}
+.report-panel h3 {font-weight:750;font-size:1rem;margin-bottom:12px}
+.report-panel h3 span,.rank {padding:3px 9px;border-radius:9px;background:var(--bg-subtle);color:var(--primary);font-size:.85rem;font-weight:700}
+.report-panel h3 span {margin-left:auto}
+.monthly {display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.monthly h3 {margin:0}
+.monthly input {max-width:100%;min-width:0;min-height:48px;border:1px solid var(--border-subtle);padding:6px 9px;border-radius:10px;font-size:.9rem;background:var(--bg-app)}
+.dark .monthly input {color-scheme:dark}
+.month-figures {width:100%;font-size:.82rem;font-weight:600}
+.month-figures span {padding:10px 12px;background:var(--due-bg);color:var(--due);border-radius:12px}
+.month-figures span+span {color:var(--paid);background:var(--paid-bg)}
+.report-row {min-height:60px;border-top:1px solid var(--border-subtle);width:100%;padding:9px 0;text-align:left;font-weight:650;font-size:.92rem}
+.report-row b {max-width:45%;text-align:right}
+.report-row svg {color:var(--text-muted)}
+.due-now {justify-content:space-between;padding-bottom:10px;font-size:.86rem}
+.due-now b {color:var(--due)}
+.plan-list {max-height:290px;overflow:auto}
+.age-row {display:grid;grid-template-columns:48px 1fr minmax(60px,auto);align-items:center;gap:10px;min-height:32px;font-size:.85rem}
+.age-row b {text-align:right}
+.age-row div {height:8px;border-radius:8px;background:var(--bg-subtle)}
+@media(hover:hover) {
+  .report-row:hover,.overdue-link:hover,.preferences summary:hover {color:var(--primary);background:var(--bg-subtle)}
+}
+@media(max-width:480px) {
+  .sync-panel {display:grid;grid-template-columns:24px 1fr auto;padding:12px}
+  .sync-panel>div {display:contents}
+  .sync-panel small {grid-column:1/-1;grid-row:2}
+  .sync-panel button {padding:0 9px}
+  .overview {padding:16px}
+  .monthly input {width:100%}
+  .preferences summary {padding:12px}
+}
+@media(min-width:1000px) {
+  .settings-columns,.report-grid {grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:16px}
+  .signout-row {width:calc(50% - 8px)}
+  .settings-columns>div:nth-child(2) {grid-column:2;grid-row:1/span 2}
+  .overview {grid-template-columns:2fr 3fr;padding:26px}
+  .cash-flow {border:none;border-left:1px solid #ffffff40;padding:12px 0 12px 24px}
+  .cash-flow b {font-size:1.45rem}
+  .report-panel {padding:20px;align-self:stretch}
+  .monthly {align-content:start;row-gap:16px}
 }

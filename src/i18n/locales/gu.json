@@ -199,6 +199,7 @@
     "newCustomerNotice": "નવો ગ્રાહક બની જશે"
   },
   "dashboard": {
+    "noPlans": "કોઈ ઉઘરાણી નક્કી કરેલી નથી.",
     "title": "દુકાનનો હિસાબ",
     "marketPending": "બજારમાં કુલ બાકી",
     "todayCollections": "આજની વસૂલાત (મળ્યા)",
@@ -209,6 +210,11 @@
     "noDues": "બધો હિસાબ પૂરો! કોઈ બાકી નથી."
   },
   "settings": {
+    "business": "દુકાન અને ચુકવણી",
+    "preferences": "પસંદગીઓ",
+    "protection": "સુરક્ષા અને ડેટા",
+    "on": "ચાલુ",
+    "off": "બંધ",
     "title": "સેટિંગ્સ",
     "language": "ભાષા",
     "appearance": "ડાર્ક મોડ",

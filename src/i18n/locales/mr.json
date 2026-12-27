@@ -199,6 +199,7 @@
     "newCustomerNotice": "नवीन ग्राहक तयार होईल"
   },
   "dashboard": {
+    "noPlans": "वसुलीचे नियोजन केलेले नाही.",
     "title": "दुकानाचा हिशोब",
     "marketPending": "बाजारातील एकूण बाकी",
     "todayCollections": "आजची वसुली (मिळाले)",
@@ -209,6 +210,11 @@
     "noDues": "सर्व हिशोब पूर्ण! काहीही बाकी नाही."
   },
   "settings": {
+    "business": "दुकान आणि पेमेंट",
+    "preferences": "प्राधान्ये",
+    "protection": "सुरक्षा आणि डेटा",
+    "on": "चालू",
+    "off": "बंद",
     "title": "सेटिंग्ज",
     "language": "भाषा",
     "appearance": "डार्क मोड",

@@ -3,6 +3,8 @@ import { nativeAndroid, authenticateBiometric } from '../utils/biometric';
 import {
   Clock,
   Cloud,
+  QrCode,
+  Database,
   Download,
   FileSpreadsheet,
   Globe,
@@ -174,14 +176,35 @@ export function SettingsPage({
     }
   };
 
+  const reveal = (event: React.SyntheticEvent<HTMLDetailsElement>) => {
+    const panel = event.currentTarget;
+    if (panel.open && panel.getBoundingClientRect().bottom > window.innerHeight - 80) {
+      panel.scrollIntoView({ block: 'start' });
+    }
+  };
+  const payee = settings.upiPayee?.shopId === shop.id ? settings.upiPayee : undefined;
+  const language = SUPPORTED_LANGUAGES.find(lang => lang.code === settings.language)?.label;
+  const stateLabel = (enabled: boolean) => t(enabled ? 'settings.on' : 'settings.off');
+
   return (
-    <div className="settings-view space-y-2 pb-28">
-      <h2 className="px-1 text-lg font-extrabold">{t('settings.title')}</h2>
+    <div className="settings-view pb-28">
+      <header className="page-heading"><h2>{t('settings.title')}</h2></header>
+      <section className="sync-panel" data-state={syncState}>
+        {syncState === 'offline' ? <WifiOff aria-hidden="true"/> : <Cloud aria-hidden="true"/>}
+        <div role="status">
+          <strong>{t('sync.' + syncState)}</strong>
+          <small>{t(syncState === 'failed' ? 'sync.failedBanner' : syncState === 'offline' ? 'sync.offlineBanner' : 'settings.offlineReady')}</small>
+        </div>
+        <button type="button" disabled={syncState === 'syncing'} onClick={handleSyncClick}>
+          <RefreshCw size={16} className={syncState === 'syncing' ? 'animate-spin' : ''}/>
+          {t(syncState === 'failed' ? 'actions.retry' : 'settings.syncNow')}
+        </button>
+      </section>
 
       {feedback && (
         <div
           role="status"
-          className="rounded-2xl px-4 py-3 text-sm font-bold shadow-sm"
+          className="sticky top-16 z-10 rounded-2xl px-4 py-3 text-sm font-bold shadow-sm"
           style={{
             backgroundColor: feedback.isError ? 'var(--due-bg)' : 'var(--paid-bg)',
             color: feedback.isError ? 'var(--due)' : 'var(--paid)'
@@ -191,16 +214,19 @@ export function SettingsPage({
         </div>
       )}
 
-      <details className="preferences"><summary>{t('settings.shopProfile')}</summary>
+      <div className="settings-columns">
+      <div>
+      <h3>{t('settings.business')}</h3>
+      <details className="preferences" onToggle={reveal}>
+        <summary>
+          <Store aria-hidden="true"/>
+          <span>{t('settings.shopProfile')}<small>{shop.shopName + ' · ' + shop.ownerName}</small></span>
+        </summary>
       {/* Shop Profile */}
       <section
         className="rounded-2xl p-4 shadow-xs"
         style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-subtle)' }}
       >
-        <div className="mb-3 flex items-center gap-2 font-bold">
-          <Store className="h-5 w-5" style={{ color: 'var(--primary)' }} aria-hidden="true" />
-          <span>{t('settings.shopProfile')}</span>
-        </div>
         <form onSubmit={handleSaveShop} className="space-y-3">
           <div>
             <label htmlFor="edit-shop-name" className="mb-1 block text-xs font-bold" style={{ color: 'var(--text-muted)' }}>
@@ -247,9 +273,13 @@ export function SettingsPage({
       </section>
 
       </details>
-      <details className="preferences"><summary>{t('ledger.setup')}</summary>
+      <details className="preferences" onToggle={reveal}>
+        <summary>
+          <QrCode aria-hidden="true"/>
+          <span>{payee ? 'UPI' : t('ledger.setup')}<small>{payee ? payee.name + ' · ' + payee.id : t('collection.setup')}</small></span>
+        </summary>
       <section className="space-y-3 rounded-2xl p-4" style={{ background: 'var(--bg-card)' }}>
-        <PayeeForm shopId={shop.id} payee={settings.upiPayee?.shopId === shop.id ? settings.upiPayee : undefined} save={onPayeeChange} />
+        <PayeeForm shopId={shop.id} payee={payee} save={onPayeeChange} />
         <label htmlFor="shop-qr" className="block font-bold">{t('collection.setup')}</label>
         <p className="text-sm">{t('collection.help')}</p>
         <input id="shop-qr" className="w-full text-sm" type="file" accept="image/png,image/jpeg"
@@ -281,41 +311,14 @@ export function SettingsPage({
       </section>
 
       </details>
-      {/* Cloud Sync */}
-      <section
-        className="flex items-center justify-between gap-3 rounded-2xl p-4 shadow-xs"
-        style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-subtle)' }}
-      >
-        <div className="flex items-center gap-3">
-          <Cloud className="h-5 w-5 shrink-0" style={{ color: 'var(--primary)' }} aria-hidden="true" />
-          <div>
-            <p className="font-bold">
-              {syncState === 'offline'
-                ? t('sync.offline')
-                : syncState === 'pending'
-                  ? t('sync.pending')
-                  : syncState === 'syncing'
-                    ? t('sync.syncing')
-                    : t('sync.synced')}
-            </p>
-            <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-              {t('settings.offlineReady')}
-            </p>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={handleSyncClick}
-          disabled={syncState === 'syncing'}
-          className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-xs font-bold disabled:opacity-60"
-          style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--text-main)' }}
-        >
-          <RefreshCw className={`h-4 w-4 ${syncState === 'syncing' ? 'animate-spin' : ''}`} />
-          <span>{t('settings.syncNow')}</span>
-        </button>
-      </section>
-
-      <details className="preferences"><summary>{t('settings.language')} · {t('settings.appearance')}</summary>
+      </div>
+      <div>
+      <h3>{t('settings.preferences')}</h3>
+      <details className="preferences" onToggle={reveal}>
+        <summary>
+          <Globe aria-hidden="true"/>
+          <span>{t('settings.language') + ' · ' + language}<small>{t('settings.appearance') + ' · ' + stateLabel(settings.theme === 'dark')}</small></span>
+        </summary>
       {/* Language */}
       <section
         className="rounded-2xl p-4 shadow-xs"
@@ -334,7 +337,7 @@ export function SettingsPage({
                 type="button"
                 onClick={() => onLanguageChange(lang.code)}
                 aria-pressed={active}
-                className="min-h-12 rounded-xl border px-3 text-sm font-bold transition"
+                className="min-h-12 rounded-xl border px-3 text-sm font-bold"
                 style={{
                   backgroundColor: active ? 'var(--primary)' : 'var(--bg-app)',
                   borderColor: active ? 'var(--primary)' : 'var(--border-subtle)',
@@ -386,8 +389,12 @@ export function SettingsPage({
       </section>
 
       </details>
-      <details className="preferences"><summary>{t('tts.title')}</summary>
-      {/* Spoken Replies (TTS) */}
+      <details className="preferences" onToggle={reveal}>
+        <summary>
+          <Volume2 aria-hidden="true"/>
+          <span>{t('tts.title')}<small>{stateLabel(settings.ttsEnabled ?? true)}</small></span>
+        </summary>
+      <p className="flex items-center gap-2 px-4 text-sm text-[var(--text-muted)]"><Mic size={18}/>{t('settings.voiceSupportNote')}</p>
       <section
         className="space-y-3.5 rounded-2xl p-4 shadow-xs"
         style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-subtle)' }}
@@ -533,17 +540,18 @@ export function SettingsPage({
       </section>
 
       </details>
-      <details className="preferences"><summary>{t('settings.overdueThreshold')}</summary>
+      <details className="preferences" onToggle={reveal}>
+        <summary>
+          <Clock aria-hidden="true"/>
+          <span>{t('settings.overdueThreshold')}<small>{t('settings.days', { count: settings.overdueDays })}</small></span>
+        </summary>
       {/* Overdue Alert Threshold */}
       <section
         className="rounded-2xl p-4 shadow-xs"
         style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-subtle)' }}
       >
-        <div className="mb-3 flex items-center gap-2 font-bold">
-          <Clock className="h-5 w-5" style={{ color: 'var(--due)' }} aria-hidden="true" />
-          <span>{t('settings.overdueThreshold')}</span>
-        </div>
-        <div className="grid grid-cols-4 gap-2">
+
+        <div className="grid grid-cols-2 gap-2">
           {OVERDUE_PRESETS.map((days) => {
             const active = settings.overdueDays === days;
             return (
@@ -554,8 +562,8 @@ export function SettingsPage({
                 aria-pressed={active}
                 className="min-h-12 rounded-xl border px-2 text-xs font-bold transition"
                 style={{
-                  backgroundColor: active ? 'var(--due)' : 'var(--bg-app)',
-                  borderColor: active ? 'var(--due)' : 'var(--border-subtle)',
+                  backgroundColor: active ? 'var(--due-solid)' : 'var(--bg-app)',
+                  borderColor: active ? 'var(--due-solid)' : 'var(--border-subtle)',
                   color: active ? '#FFFFFF' : 'var(--text-main)'
                 }}
               >
@@ -567,7 +575,14 @@ export function SettingsPage({
       </section>
 
       </details>
-      <details className="preferences"><summary>{t('settings.security')}</summary>
+      </div>
+      <div>
+      <h3>{t('settings.protection')}</h3>
+      <details className="preferences" onToggle={reveal}>
+        <summary>
+          <Lock aria-hidden="true"/>
+          <span>{t('settings.security')}<small>{t(settings.pinHash ? 'settings.pinEnabled' : 'settings.pinDisabled')}</small></span>
+        </summary>
       {nativeAndroid && settings.pinHash && <label className="flex min-h-14 items-center justify-between rounded-xl p-4 font-bold" style={{ background: 'var(--bg-card)' }}>
         {t('tools.bio')}
         <input type="checkbox" checked={!!settings.biometric} className="size-6" onChange={async e => {
@@ -619,13 +634,17 @@ export function SettingsPage({
       </section>
 
       </details>
-      <details className="preferences"><summary>{t('settings.backup')}</summary>
+      <details className="preferences" onToggle={reveal}>
+        <summary>
+          <Database aria-hidden="true"/>
+          <span>{t('settings.backup')}<small>{t('settings.exportJson') + ' · CSV'}</small></span>
+        </summary>
       {/* Backup & Restore */}
       <section
         className="space-y-2.5 rounded-2xl p-4 shadow-xs"
         style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-subtle)' }}
       >
-        <p className="font-bold">{t('settings.backup')}</p>
+
 
         <p
           className="rounded-xl px-3 py-2 text-xs font-semibold leading-relaxed"
@@ -679,11 +698,10 @@ export function SettingsPage({
 
 
       </details>
+      </div>
+      </div>
       {/* Sign Out */}
-      <section
-        className="rounded-2xl p-4 shadow-xs"
-        style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-subtle)' }}
-      >
+      <section className="signout-row">
         <button
           type="button"
           onClick={() => setConfirmSignOutOpen(true)}
@@ -694,21 +712,6 @@ export function SettingsPage({
           <span>{t('settings.signOut')}</span>
         </button>
       </section>
-
-      {/* Voice Support & Offline Guarantee */}
-      <div
-        className="space-y-1.5 rounded-2xl px-4 py-3 text-center text-xs font-semibold"
-        style={{ color: 'var(--text-muted)' }}
-      >
-        <div className="flex items-center justify-center gap-2">
-          <Mic className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>{t('settings.voiceSupportNote')}</span>
-        </div>
-        <div className="flex items-center justify-center gap-2">
-          <WifiOff className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>{t('settings.offlineReady')}</span>
-        </div>
-      </div>
 
       <PinSetupModal
         open={pinSetupOpen}

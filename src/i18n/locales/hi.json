@@ -199,6 +199,7 @@
     "newCustomerNotice": "नया ग्राहक बन जाएगा"
   },
   "dashboard": {
+    "noPlans": "कोई वसूली तय नहीं है।",
     "title": "दुकान का हिसाब",
     "marketPending": "बाज़ार में कुल बाकी",
     "todayCollections": "आज की वसूली (मिले)",
@@ -209,6 +210,11 @@
     "noDues": "सब हिसाब पूरा है! कोई बाकी नहीं।"
   },
   "settings": {
+    "business": "दुकान और भुगतान",
+    "preferences": "पसंद",
+    "protection": "सुरक्षा और डेटा",
+    "on": "चालू",
+    "off": "बंद",
     "title": "सेटिंग्स",
     "language": "भाषा",
     "appearance": "डार्क मोड",

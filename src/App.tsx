@@ -663,7 +663,7 @@ export function App() {
         />
 
         <main className="min-w-0 flex-1 px-3 pt-2.5 md:px-5 md:pt-4">
-          {saveToast && (
+          {saveToast && (activeTab === 'customers' || activeTab === 'rush') && (
             <div
               role="status"
               className="save-notice mb-2.5 flex items-center justify-between gap-2 rounded-2xl px-3.5 py-2 text-base font-bold shadow-sm"
@@ -764,24 +764,26 @@ export function App() {
               </aside>
             </div>
           ) : activeTab === 'dashboard' ? (
-            <div className="mx-auto max-w-2xl">
+            <div className="mx-auto max-w-5xl">
               <DashboardPage
                 summaries={summaries}
                 rows={transactions}
                 metrics={dashboardMetrics}
                 overdueDaysThreshold={settings.overdueDays}
                 onSelectCustomer={(id) => {
+                  setCustomerFilter('all');
                   setSelectedCustomerId(id);
                   setActiveTab('customers');
                 }}
                 onViewOverdue={() => {
+                  setSelectedCustomerId(null);
                   setCustomerFilter('overdue');
                   setActiveTab('customers');
                 }}
               />
             </div>
           ) : (
-            <div className="mx-auto max-w-2xl">
+            <div className="mx-auto max-w-5xl">
               <SettingsPage
                 onPayeeChange={async upiPayee => { await saveShopPayee(shop.id, upiPayee); scheduleSync(); }}
                 onBiometric={async biometric => { await ledgerRepo.updateSettings({ biometric }); }}
