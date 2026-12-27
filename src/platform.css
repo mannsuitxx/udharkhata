@@ -453,3 +453,16 @@
     flex-wrap: wrap;
   }
 }
+.platform .passkey {
+  background: white;
+  padding: 12px 14px;
+  border-radius: 14px;
+  margin: 6px 0;
+}
+.platform .passkey summary {
+  font-size: 14px;
+  color: #00695d;
+}
+.platform .unlock {
+  margin-bottom: 12px;
+}

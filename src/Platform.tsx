@@ -17,6 +17,7 @@ import {
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { supabase } from './lib/supabase';
 import './platform.css';
+import { canUnlock, forget, isUnlocked, remember, unlockPasskey } from './adminPasskey';
 
 const client = supabase!;
 type Args = Record<string, string | number>;
@@ -60,7 +61,7 @@ const money = (n: number) => n.toLocaleString('en-IN', { style: 'currency', curr
 const time = (v: string) => (v ? new Date(v).toLocaleString('en-IN') : 'No activity recorded');
 const tabs = ['Dashboard', 'Shops', 'Plans', 'Coupons', 'Payments', 'Activity'];
 const icons = [LayoutDashboard, Store, Layers, TicketPercent, Wallet, History];
-const filters = ['All', 'Active', 'New', 'Paused', 'Paid', 'Due soon', 'Expired'];
+const filters = ['All', 'Active', 'New', 'Paused', 'Paid', 'Due soon', 'Expired', 'Removed'];
 type Report = { due: number; expired: number; months: { label: string; value: number }[] };
 const message = (e: unknown) => (e as Error)?.message || 'Unable to connect';
 async function rpc(op: string, args: Args = {}) {
@@ -98,6 +99,7 @@ export function Platform() {
   const [error, fail] = useState(''),
     [busy, wait] = useState(false);
   const lock = useRef(false);
+  const [remembered, setRemembered] = useState(false);
   async function perform(fn: () => Promise<void>) {
     if (lock.current) return;
     lock.current = true;
@@ -116,7 +118,7 @@ export function Platform() {
     unlock(false);
     if (ready) await rpc('logout').catch(() => {});
     await client.auth.signOut({ scope: 'local' }).catch(() => {});
-    sessionStorage.removeItem('uk-platform');
+    forget();
     location.replace('/admin');
   }
   async function finish() {
@@ -125,43 +127,61 @@ export function Platform() {
     setQr('');
     unlock(true);
   }
-  useEffect(() => {
-    void perform(async () => {
-      const { data, error } = await client.auth.getSession();
-      sessionStorage.removeItem('uk-admin-return');
-      history.replaceState(null, '', '/admin');
-      if (error) throw error;
-      if (!data.session) return;
-      sign(true);
-      await rpc('identify');
-      const level = await client.auth.mfa.getAuthenticatorAssuranceLevel();
-      if (level.error) throw level.error;
-      if (level.data.currentLevel === 'aal2') return finish();
-      const factors = await client.auth.mfa.listFactors();
-      if (factors.error) throw factors.error;
-      const existing = factors.data.totp[0];
-      if (existing) {
-        setFactor(existing.id);
-        return;
+  async function checkSession() {
+    const { data, error } = await client.auth.getSession();
+    history.replaceState(null, '', '/admin');
+    if (error) throw error;
+    if (!data.session) {
+      if (isUnlocked()) {
+        forget();
+        throw Error('Your saved session ended. Continue with Google.');
       }
-      const enrollment = await client.auth.mfa.enroll({ factorType: 'totp', issuer: 'Udhaar Khata' });
-      if (enrollment.error) throw enrollment.error;
-      setFactor(enrollment.data.id);
-      setQr(enrollment.data.totp.qr_code);
-      setSecret(enrollment.data.totp.secret);
-    });
+      return;
+    }
+    sign(true);
+    await rpc('identify');
+    const level = await client.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (level.error) throw level.error;
+    if (level.data.currentLevel === 'aal2') return finish();
+    const factors = await client.auth.mfa.listFactors();
+    if (factors.error) throw factors.error;
+    const existing = factors.data.totp[0];
+    if (existing) {
+      setFactor(existing.id);
+      return;
+    }
+    const enrollment = await client.auth.mfa.enroll({ factorType: 'totp', issuer: 'Udhaar Khata' });
+    if (enrollment.error) throw enrollment.error;
+    setFactor(enrollment.data.id);
+    setQr(enrollment.data.totp.qr_code);
+    setSecret(enrollment.data.totp.secret);
+  }
+  useEffect(() => {
+    void perform(checkSession);
   }, []);
   useEffect(() => {
     if (!signed) return;
     let timer = 0;
+    let deadline = 0;
+    const expire = () => (isUnlocked() ? location.replace('/admin') : void logout());
     const reset = () => {
+      if (deadline && Date.now() >= deadline) {
+        expire();
+        return;
+      }
       clearTimeout(timer);
-      timer = window.setTimeout(() => void logout(), 15 * 60000);
+      deadline = Date.now() + 60 * 60000;
+      timer = window.setTimeout(expire, 60 * 60000);
     };
+    const resume = () => {
+      if (!document.hidden && Date.now() >= deadline) expire();
+    };
+    document.addEventListener('visibilitychange', resume);
     reset();
     window.addEventListener('pointerdown', reset);
     window.addEventListener('keydown', reset);
     return () => {
+      document.removeEventListener('visibilitychange', resume);
       clearTimeout(timer);
       window.removeEventListener('pointerdown', reset);
       window.removeEventListener('keydown', reset);
@@ -180,25 +200,73 @@ export function Platform() {
       <main>
         {error && <p role="alert">{error}</p>}
         {ready ? (
-          <Console />
+          <>
+            <details className="passkey">
+              <summary>
+                {remembered || isUnlocked() ? 'Passkey enabled · Lock options' : 'Set up passkey'}
+              </summary>
+              {remembered || isUnlocked() ? (
+                <>
+                  <p>Lock to keep this browser linked. Signing out removes the saved session.</p>
+                  <button onClick={() => location.replace('/admin')}>Lock now</button>
+                </>
+              ) : (
+                <>
+                  <p>
+                    On a private device, use your screen lock to reopen this browser for up to 30 days.
+                    Your passkey provider must support encrypted sessions. You may be prompted twice.
+                  </p>
+                  <button
+                    disabled={busy}
+                    onClick={() =>
+                      perform(async () => {
+                        await remember();
+                        setRemembered(true);
+                      })
+                    }
+                  >
+                    Add passkey
+                  </button>
+                </>
+              )}
+            </details>
+            <Console />
+          </>
         ) : (
           <section className="login">
             <ShieldCheck size={38} color="#007366" />
             <small>Autocept · Platform owner</small>
             <h1>{signed ? 'Verify your identity' : 'Admin sign in'}</h1>
             {!signed && (
-              <p>Use your platform owner Google account and authenticator app to manage shops.</p>
+              <p>
+                {canUnlock()
+                  ? 'Unlock this browser with your saved passkey or sign in again with Google.'
+                  : 'Use your platform owner Google account and authenticator app to manage shops.'}
+              </p>
+            )}
+            {!signed && canUnlock() && (
+              <button
+                className="unlock"
+                disabled={busy}
+                onClick={() =>
+                  perform(async () => {
+                    await unlockPasskey();
+                    await checkSession();
+                  })
+                }
+              >
+                Unlock with passkey
+              </button>
             )}
             {!signed ? (
               <button
                 disabled={busy}
                 onClick={() =>
                   perform(async () => {
-                    sessionStorage.setItem('uk-admin-return', '1');
                     const { error } = await client.auth.signInWithOAuth({
                       provider: 'google',
                       options: {
-                        redirectTo: location.origin + '/',
+                        redirectTo: location.origin + '/admin',
                         queryParams: { prompt: 'select_account' },
                       },
                     });
@@ -286,7 +354,9 @@ function Console() {
         setRevision((v) => v + 1);
       }
       const renewals = next === 'shops' && ['Due soon', 'Expired'].includes(String(params.filter));
-      const data = next === 'add' ? null : await rpc(renewals ? 'renewals' : next, params);
+      const removed = next === 'shops' && params.filter === 'Removed';
+      const data =
+        next === 'add' ? null : await rpc(removed ? 'removed' : renewals ? 'renewals' : next, params);
       if (next === 'dashboard') setReport(await rpc('overview'));
       if (next === 'shops') directory.current = params;
       if (next === 'activity' && !params.page) cursors.current = [];
@@ -341,6 +411,9 @@ function Console() {
     </label>
   );
   const actions: Record<string, string> = {
+    remove: 'Removed shop',
+    restore: 'Restored shop',
+    removed: 'Viewed removed shops',
     overview: 'Viewed revenue',
     dashboard: 'Opened dashboard',
     activity: 'Viewed activity',
@@ -607,6 +680,22 @@ function Console() {
             )}
           </>
         )}
+        {view === 'detail' && shop && (
+          <section>
+            <details>
+              <summary>Remove shop</summary>
+              <p>
+                This blocks shop access and removes the shop from the directory. Its ledger and payments
+                stay saved. Find it under Shops → Removed.
+              </p>
+              <form onSubmit={submit('remove', 'shops', { filter: 'Removed' }, { id })}>
+                {field('confirm', 'Type the shop name to confirm')}
+                {field('reason', 'Removal reason')}
+                <button className="danger">Remove shop</button>
+              </form>
+            </details>
+          </section>
+        )}
         {view === 'ledger' && <button onClick={() => go('detail', { id })}>Back to shop</button>}
         {view === 'plans' && (
           <section>
@@ -634,7 +723,20 @@ function Console() {
         {view === 'payments' && <p>Record a payment from the shop’s detail page.</p>}
         {rows.slice(0, view === 'plans' ? rows.length : 30).map((r, i) => (
           <section key={i}>
-            {view === 'shops' && (
+            {view === 'shops' && args.filter === 'Removed' && (
+              <details>
+                <summary>{r.shop_name} · Removed</summary>
+                <p>
+                  {r.owner_name} · {r.email}
+                </p>
+                <p>Restoring this shop keeps it paused until you reactivate it.</p>
+                <form onSubmit={submit('restore', 'detail', { id: r.id }, { id: r.id })}>
+                  {field('reason', 'Restore reason')}
+                  <button>Restore shop</button>
+                </form>
+              </details>
+            )}
+            {view === 'shops' && args.filter !== 'Removed' && (
               <button className="shoprow" onClick={() => go('detail', { id: r.id })}>
                 <span className="initial">{r.shop_name.slice(0, 1).toUpperCase()}</span>
                 <span>

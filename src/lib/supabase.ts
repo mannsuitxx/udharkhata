@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { adminStorage } from '../adminPasskey';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL?.trim() ?? '';
 const supabaseKey =
@@ -13,15 +14,18 @@ export const isSupabaseConfigured =
   !supabaseKey.includes('your-supabase-anon-key') &&
   !supabaseKey.includes('your-supabase-publishable-key');
 
-export const platformRoute = location.pathname === '/admin' || location.pathname === '/admin/' ||
-  (sessionStorage.getItem('uk-admin-return') === '1' && new URLSearchParams(location.search).has('code'));
+export const platformRoute =
+  location.hostname === 'udharkhata-production.up.railway.app' ||
+  (import.meta.env.DEV && location.pathname === '/admin');
 export const supabase: SupabaseClient | null = isSupabaseConfigured
   ? createClient(supabaseUrl, supabaseKey, {
       auth: {
-        ...(platformRoute ? { storageKey:'uk-platform', storage:sessionStorage, flowType:'pkce' as const } : {}),
+        ...(platformRoute
+          ? { storageKey: 'uk-platform', storage: adminStorage, flowType: 'pkce' as const }
+          : {}),
         persistSession: true,
         autoRefreshToken: true,
-        detectSessionInUrl: true
-      }
+        detectSessionInUrl: true,
+      },
     })
   : null;

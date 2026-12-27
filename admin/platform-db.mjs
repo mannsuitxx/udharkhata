@@ -19,6 +19,7 @@ try {
   );
   await db.exec(readFileSync('supabase/migrations/20261228000200_platform.sql', 'utf8'));
   await db.exec(readFileSync('supabase/migrations/20261228000300_admin_reports.sql', 'utf8'));
+  await db.exec(readFileSync('supabase/migrations/20261228000400_removed_shops.sql', 'utf8'));
   await db.exec(`insert into uk_platform.owners values('${admin}');
  grant usage on schema auth to authenticated;
  grant all on all tables in schema public to authenticated;
@@ -88,6 +89,19 @@ try {
   assert.equal((await rpc('payments', { search: 'example', id })).length, 1);
   assert.equal((await rpc('payments', { id: crypto.randomUUID() })).length, 0);
   assert.equal((await rpc('activity', { id, filter: 'pause' })).length, 1);
+  await assert.rejects(rpc('remove', { id, reason: 'mistake', confirm: 'Wrong' }), /exact shop name/);
+  await rpc('remove', { id, reason: 'test', confirm: 'New Shop' });
+  assert.equal((await rpc('dashboard')).Total, 0);
+  assert.equal((await rpc('removed'))[0].id, id);
+  await assert.rejects(rpc('reactivate', { id, reason: 'test' }), /Restore/);
+  await shop();
+  assert.equal(await access(), false);
+  await platform();
+  await rpc('restore', { id, reason: 'test' });
+  assert.equal((await rpc('detail', { id })).paused, true);
+  assert.equal((await rpc('ledger', { id }))[0].amount, 500);
+  assert.equal((await rpc('payments', { id })).length, 1);
+  await rpc('reactivate', { id, reason: 'restored' });
   console.log('Platform database checks passed');
   if (process.argv.includes('--browser'))
     await (await import('./platform-flow.mjs')).flow({ rpc, owner, shop, platform, id, access });

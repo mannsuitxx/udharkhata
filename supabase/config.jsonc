@@ -182,6 +182,7 @@
     // "external_url": "",
     // A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
     "additional_redirect_urls": [
+      "https://udharkhata-production.up.railway.app/admin",
       "https://udhaarkhata.autocept.dev/",
       "https://udhaarkhata.autocept.dev/**",
       "https://udharkhata-ten.vercel.app/**",

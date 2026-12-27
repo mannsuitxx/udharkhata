@@ -120,7 +120,7 @@ export async function flow({ rpc, shop, platform, owner, id, access }) {
     await click('New Shop');
     admin.on('dialog', (d) => d.accept());
     for (const action of ['Pause shop', 'Reactivate']) {
-      await admin.getByLabel('Reason').fill('Browser test');
+      await admin.getByLabel('Reason', { exact: true }).fill('Browser test');
       await click(action);
       await admin.getByText('Saved', { exact: true }).waitFor();
       await main.evaluate(() => window.dispatchEvent(new Event('online')));
@@ -138,6 +138,14 @@ export async function flow({ rpc, shop, platform, owner, id, access }) {
       } else await main.locator('#customer-search').waitFor();
     }
     assert.ok(await admin.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await admin.getByText('Remove shop', { exact: true }).first().click();
+    await admin.getByLabel('Type the shop name to confirm').fill('New Shop');
+    await admin.getByLabel('Removal reason').fill('Remove fixture');
+    await click('Remove shop');
+    await admin.getByText('New Shop · Removed').click();
+    await admin.getByLabel('Restore reason').fill('Restore fixture');
+    await click('Restore shop');
+    await admin.getByRole('button', { name: 'Reactivate' }).waitFor();
     console.log('Browser flow passed with simulated identity and local PostgreSQL');
   } finally {
     await browser.close();
