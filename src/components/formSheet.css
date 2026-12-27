@@ -1,0 +1,80 @@
+body:has(.form-overlay) {overflow:hidden}
+.form-overlay {
+  position:fixed;inset:0;z-index:50;background:#031b20a6;display:flex;
+  justify-content:center;align-items:flex-end;overscroll-behavior:contain;
+}
+.form-sheet {
+  display:flex;flex-direction:column;width:min(100%,480px);max-height:96dvh;
+  background:var(--bg-card);color:var(--text-main);border-radius:24px 24px 0 0;
+  box-shadow:0 18px 70px #02171840;overflow:hidden;
+}
+.form-sheet>header,.sheet-actions,.entry-person,.sheet-input,.form-sheet button {
+  display:flex;align-items:center;gap:8px
+}
+.form-sheet button {justify-content:center;min-height:44px;font-weight:700}
+.form-sheet button:not(:disabled):active {filter:brightness(.92)}
+.form-sheet button:disabled {cursor:default}
+.form-sheet>header {padding:10px 16px;border-bottom:1px solid var(--border-subtle);color:var(--primary)}
+.form-sheet h2 {flex:1;color:var(--text-main);font-size:1.17rem;font-weight:800;line-height:1.25}
+.form-sheet>header button {background:var(--bg-subtle);min-width:44px;padding-inline:11px;border-radius:13px;font-size:.85rem}
+.form-sheet>header .delete-entry {background:var(--due-bg);color:var(--due)}
+.customer-form {display:flex;flex-direction:column;min-height:0}
+.sheet-fields {padding:18px;display:flex;flex-direction:column;gap:16px;overflow-y:auto;overscroll-behavior:contain;min-width:0;min-height:0}
+.sheet-fields>* {flex:none}
+.sheet-fields label {font-size:.88rem;font-weight:650}
+.sheet-input,.entry-options input {
+  background:var(--bg-app);border:1px solid var(--border-subtle);border-radius:13px;
+  padding-inline:13px;color:var(--text-muted);width:100%
+}
+.sheet-input:focus-within {border-color:var(--primary);box-shadow:0 0 0 2px var(--bg-subtle)}
+.sheet-input input,.sheet-input textarea,.entry-options input {
+  color:var(--text-main);font-size:16px;min-width:0;min-height:50px;flex:1;font-weight:500
+}
+.sheet-input :is(input,textarea):focus-visible {outline:none}
+.sheet-input svg,.entry-person svg {flex:none}
+.customer-form .sheet-input,.entry-options input {margin-top:6px}
+.note-input {align-items:flex-start;padding-block:12px}
+.note-input svg {margin-top:3px}
+.note-input textarea {resize:vertical}
+.sheet-actions {
+  padding:12px 16px max(12px,env(safe-area-inset-bottom));border-top:1px solid var(--border-subtle)
+}
+.sheet-actions button {border-radius:13px;min-height:52px;flex:1;background:var(--bg-app);overflow-wrap:anywhere}
+.sheet-actions .primary-submit {flex:1.7;background:var(--primary);color:var(--primary-text)}
+.sheet-actions .primary-submit:disabled {background:var(--bg-subtle);color:var(--text-muted)}
+.sheet-fields [role=alert] {color:var(--due);font-size:.9rem}
+.form-sheet .entry-fields {gap:9px;padding-block:10px}
+.entry-person {color:var(--primary);min-height:32px}
+.entry-person strong {white-space:nowrap;text-overflow:ellipsis;overflow:hidden;color:var(--text-main)}
+.entry-person small {white-space:nowrap;color:var(--text-muted)}
+.entry-person button {margin-left:auto;width:44px}
+.entry-matches {max-height:145px;overflow:auto;font-size:.9rem}
+.entry-matches button {width:100%;justify-content:space-between;text-align:left;border-bottom:1px solid var(--border-subtle);padding:4px 10px}
+.entry-matches span {overflow-wrap:anywhere}
+.entry-matches small {flex:none;color:var(--text-muted)}
+.form-sheet :is(.rush-types,.rush-presets,.balance-preview) {margin:0}
+.form-sheet .rush-types button {min-height:48px;font-size:.91rem}
+.form-sheet .entry-money {font-size:1.5rem;color:var(--primary);font-weight:700}
+.entry-money input {font-size:1.6rem;font-weight:800;font-variant-numeric:tabular-nums}
+.entry-money button {font-size:.8rem}
+.form-sheet .balance-preview {padding:9px 12px;font-size:.85rem}
+.entry-keys,.entry-collect {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.entry-keys button {font-size:1.3rem;border-radius:12px;min-height:48px;background:var(--bg-app)}
+.entry-keys button:last-child {color:var(--primary);background:var(--bg-subtle)}
+.entry-collect {grid-template-columns:repeat(2,minmax(0,1fr))}
+.entry-collect button {font-size:.8rem;background:var(--bg-subtle);color:var(--primary);border-radius:12px;padding:4px}
+.entry-options label {display:block;margin-bottom:10px}
+.entry-options summary {min-height:44px}
+@media(min-width:600px) {
+  .form-overlay {align-items:center}
+  .form-sheet {border-radius:24px}
+}
+@media(max-height:720px) {
+  .form-sheet {max-height:100dvh}
+  .form-sheet .entry-fields {gap:6px}
+  .entry-keys button {min-height:44px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .form-sheet {animation:sheet-arrive .16s ease-out}
+  @keyframes sheet-arrive {from {transform:translateY(14px);opacity:.8}}
+}

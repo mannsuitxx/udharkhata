@@ -1,5 +1,6 @@
 {
   "ledger": {
+    "backspace": "अंतिम अंक हटाएँ",
     "request": "कृपया {{amount}} का भुगतान करें",
     "recipient": "प्राप्तकर्ता",
     "textOnly": "WhatsApp संदेश",
@@ -10,8 +11,10 @@
     "setupHelp": "UPI आईडी और पंजीकृत नाम एक बार सेव करें। सिंक के बाद इस दुकान में साइन इन करने पर ये मिलेंगे।",
     "hisaab": "हिसाब / PDF",
     "title": "खाते का हिसाब",
-    "print": "प्रिंट / PDF सहेजें",
-    "hint": "प्रिंट विंडो में “Save as PDF” चुनें।",
+    "downloadPdf": "PDF डाउनलोड",
+    "sharePdf": "PDF शेयर करें",
+    "preparing": "PDF बन रही है…",
+    "shareHelp": "फ़ाइल शेयर नहीं हो सकी। डाउनलोड की गई PDF WhatsApp में लगाएँ या PDF डाउनलोड करें।",
     "from": "से",
     "to": "तक",
     "opening": "शुरुआती शेष",

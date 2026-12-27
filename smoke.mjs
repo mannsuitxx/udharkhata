@@ -1,7 +1,7 @@
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import jsQR from 'jsqr';
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { PNG } from 'pngjs';
@@ -11,10 +11,19 @@ process.env.VITE_SUPABASE_PUBLISHABLE_KEY = 'offline-test';
 const server = await createServer({server:{host:'127.0.0.1',port:5214,open:false},logLevel:'error'});
 await server.listen();
 const origin = server.resolvedUrls.local[0];
+async function downloadPdf(name='Download PDF',path) {
+  const [download] = await Promise.all([
+    page.waitForEvent('download',{timeout:15000}),
+    page.getByRole('button',{name,exact:true}).click({timeout:15000})
+  ]);
+  assert.ok(download.suggestedFilename().endsWith('.pdf'));
+  if(path) await download.saveAs(path);
+  return new Uint8Array(readFileSync(await download.path()));
+}
 async function verifyPdf(expected) {
   await page.locator('.doc-paper .ledger-logo').evaluate(img=>img.decode());
   const path = process.env.SCREENSHOTS ? (expected === 'Receipt' ? 'dist/receipt.pdf' : 'dist/statement.pdf') : undefined;
-  const data = new Uint8Array(await page.pdf({format:'A4',path}));
+  const data = await downloadPdf('Download PDF',path);
   const task = getDocument({data, useSystemFonts:true});
   const pdf = await task.promise;
   const content = await (await pdf.getPage(1)).getTextContent();
@@ -51,7 +60,7 @@ try {
     await db.shops.put({...base,id:shopId,ownerId,shopName:'Example Store',ownerName:'Sample',overdueDays:30,language:'en'});
     await db.customers.put({...base,id:customerId,shopId,name:'Test Customer',phone:'9000000000',note:'Regular customer'});
     for (const deletedAt of [null,3]) await db.transactions.put({...base,id:crypto.randomUUID(),customerId,shopId,
-      date:'2026-12-01',amount:deletedAt?50:1800,type:'gave',deletedAt});
+      date:'2026-12-01',note:'ચા · दूध',amount:deletedAt?50:1800,type:'gave',deletedAt});
   });
   await page.goto(origin);
   const click=label=>page.getByText(label,{exact:true}).filter({visible:true}).first().click();
@@ -66,6 +75,23 @@ try {
   await page.locator('.customer-book').waitFor();
   await page.locator('.splash-backdrop').waitFor({state:'hidden'});
   await inspect('home');
+  await page.locator('.heading-action:visible').first().click();
+  await page.fill('#cust-name','Asha');
+  await page.fill('#cust-phone','9876543210');
+  await page.fill('#cust-note','Regular customer');
+  await inspect('new-customer');
+  await page.locator('.primary-submit').click();
+  await page.locator('.account-view').getByText('Regular customer',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Back',exact:true}).click();
+  await page.getByRole('button',{name:'Add',exact:true}).click();
+  await click('New Entry');
+  await page.fill('#tx-customer','Asha');
+  await page.getByRole('dialog').getByText('Asha',{exact:true}).waitFor();
+  await page.fill('#tx-customer','987654');
+  await page.getByRole('dialog').getByText('Asha',{exact:true}).click();
+  await page.locator('#tx-amount').pressSequentially('125');
+  assert.match(await page.locator('.balance-preview').innerText(),/125/);
+  await page.keyboard.press('Escape');
   await click('Test Customer');
   await inspect('account');
   await page.evaluate(()=>document.documentElement.classList.add('dark'));
@@ -129,6 +155,7 @@ try {
   await verifyPdf('Receipt');
   await page.keyboard.press('Escape');
   await click('Hisaab / PDF');
+  await page.locator('.pdf-actions button:enabled').first().waitFor();
   await inspect('pdf');
   assert.match(await page.locator('.ledger-print').innerText(),/1,300/);
   await page.getByLabel('Include payment QR').check();
@@ -136,10 +163,17 @@ try {
   const printPng = PNG.sync.read(Buffer.from(printQr.split(',')[1],'base64'));
   assert.equal(new URL(jsQR(printPng.data,printPng.width,printPng.height).data).searchParams.get('am'),'1300.00');
   await verifyPdf('1,300');
+  await page.evaluate(()=>{
+    Object.defineProperty(navigator,'canShare',{configurable:true,value:({files})=>files[0].type==='application/pdf'});
+    Object.defineProperty(navigator,'share',{configurable:true,value:async ({files})=>{window.sharedPdf=files[0].size;}});
+  });
+  await click('Share PDF');
+  await page.evaluate(()=>Object.defineProperty(navigator,'canShare',{configurable:true,value:()=>false}));
+  assert.equal((await downloadPdf('Share PDF')).length,await page.evaluate(()=>window.sharedPdf));
   await page.locator('.doc-range input').first().fill('2099-01-01');
   assert.match(await page.locator('.doc-totals').innerText(), /1,300/);
   await page.locator('.doc-range input').last().fill('2025-01-01');
-  assert.equal(await page.getByRole('button',{name:'Print / Save PDF'}).isDisabled(),true);
+  assert.equal(await page.getByRole('button',{name:'Download PDF'}).isDisabled(),true);
   await page.keyboard.press('Escape');
   await page.getByText(/Deleted entries/).click();
   page.once('dialog',d=>d.accept());
@@ -236,7 +270,7 @@ try {
   await click('Hisaab / PDF');
   await page.getByLabel('Include payment QR').check();
   await page.locator('.doc-code img').waitFor();
-  const multi = getDocument({data:new Uint8Array(await page.pdf({format:'A4'})),useSystemFonts:true});
+  const multi = getDocument({data:await downloadPdf(),useSystemFonts:true});
   const doc = await multi.promise;
   assert.ok(doc.numPages > 1);
   const last = (await (await doc.getPage(doc.numPages)).getTextContent()).items.map(i=>i.str).join(' ');

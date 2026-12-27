@@ -86,3 +86,12 @@ body:has(.ledger-print) { overflow:hidden }
   .doc-paper footer,.doc-record {break-after:avoid}
   .doc-paper .operator-credit {font-size:9pt}
 }
+.pdf-actions {display:flex;margin-left:auto;gap:8px}
+.doc-bar .pdf-actions button {min-height:46px;justify-content:center}
+.doc-bar .pdf-actions button:last-child {margin-left:0}
+@media screen and (max-width:640px) {
+  .doc-bar>div {flex-wrap:wrap;padding:4px 4px 10px}
+  .pdf-actions {display:grid;width:100%;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .doc-bar .pdf-actions button {font-size:13px}
+  .doc-bar>div>button {background:transparent;min-width:44px;justify-content:center}
+}

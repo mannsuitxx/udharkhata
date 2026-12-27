@@ -1,5 +1,6 @@
 {
   "ledger": {
+    "backspace": "Backspace",
     "request": "Please pay {{amount}}",
     "recipient": "Payee",
     "textOnly": "WhatsApp message",
@@ -10,8 +11,10 @@
     "setupHelp": "Save your UPI ID and registered name once. After sync, they’ll be available whenever you sign in to this shop.",
     "hisaab": "Hisaab / PDF",
     "title": "Account statement",
-    "print": "Print / Save PDF",
-    "hint": "Choose “Save as PDF” in the print window.",
+    "downloadPdf": "Download PDF",
+    "sharePdf": "Share PDF",
+    "preparing": "Preparing PDF…",
+    "shareHelp": "File sharing is unavailable. Attach the downloaded PDF in WhatsApp, or use Download PDF to save a copy.",
     "from": "From",
     "to": "To",
     "opening": "Opening balance",

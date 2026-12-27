@@ -1,5 +1,6 @@
 {
   "ledger": {
+    "backspace": "છેલ્લો અંક કાઢો",
     "request": "કૃપા કરીને {{amount}} ચૂકવો",
     "recipient": "પ્રાપ્તકર્તા",
     "textOnly": "WhatsApp સંદેશ",
@@ -10,8 +11,10 @@
     "setupHelp": "UPI ID અને નોંધાયેલ નામ એક વાર સાચવો. સિંક થયા પછી આ દુકાનમાં સાઇન ઇન કરતાં તે મળશે.",
     "hisaab": "હિસાબ / PDF",
     "title": "ખાતાનો હિસાબ",
-    "print": "પ્રિન્ટ / PDF સાચવો",
-    "hint": "પ્રિન્ટ વિન્ડોમાં “Save as PDF” પસંદ કરો.",
+    "downloadPdf": "PDF ડાઉનલોડ",
+    "sharePdf": "PDF શેર કરો",
+    "preparing": "PDF તૈયાર થઈ રહી છે…",
+    "shareHelp": "ફાઇલ શેર કરી શકાતી નથી. ડાઉનલોડ કરેલી PDF WhatsAppમાં જોડો અથવા PDF ડાઉનલોડ કરો.",
     "from": "તારીખથી",
     "to": "તારીખ સુધી",
     "opening": "શરૂઆતની બાકી",

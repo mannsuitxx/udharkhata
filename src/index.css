@@ -385,13 +385,7 @@ textarea:focus-visible {
 .reminder-preview summary {color:var(--primary);font-size:.9rem}
 .balance-preview {background:var(--bg-subtle);padding:12px;border-radius:12px;font-size:.9rem}
 .balance-preview {display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:space-between;margin-bottom:10px;overflow-wrap:anywhere}
-.entry-sheet {overscroll-behavior:contain}
-.entry-sheet .tabular-nums {overflow-wrap:anywhere;font-size:clamp(20px,6vw,30px)}
-.entry-sheet .mb-3 {margin-bottom:7px}
-.entry-sheet [role=group] {gap:5px}
-.entry-sheet [role=group] button {min-height:48px}
 .entry-options {font-size:.85rem;color:var(--text-muted)}
-.entry-save {position:sticky;bottom:0;box-shadow:0 0 0 6px var(--bg-card)}
 .collect-sheet img {max-width:100%;margin-inline:auto;max-height:clamp(170px,27dvh,275px)}
 .collect-sheet {overscroll-behavior:contain}
 .collect-sheet>button:first-of-type {position:sticky;bottom:0;box-shadow:0 0 0 5px var(--bg-card)}
@@ -424,8 +418,6 @@ textarea:focus-visible {
 }
 @media(max-width:420px) {
   .market-card {padding:14px}
-  .entry-sheet {padding:12px}
-  .entry-sheet [role=group] button {font-size:1.3rem}
   .entry-bar button span {font-size:.83rem}
 }
 

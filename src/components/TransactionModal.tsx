@@ -1,9 +1,10 @@
+import { FormSheet } from './FormSheet';
 import { OperatorCredit } from './Branding';
 import { BalancePreview } from './BalancePreview';
 import { PaymentCode, PayeeForm } from './Upi';
 import type { AppSettings } from '../types/ledger';
 import { creditWarning } from '../utils/collections';
-import { ArrowDownLeft, ArrowUpRight, Delete, Mic, MicOff, Trash2, X } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, Delete, Mic, MicOff, Trash2, X, Search, UserRound, CalendarDays, BookOpen, Check, QrCode } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CustomerSummary, Customer, Transaction, TransactionType } from '../types/ledger';
@@ -52,6 +53,7 @@ export function TransactionModal({
 }: TransactionModalProps) {
   const { t } = useTranslation();
   const speechSupported = isSpeechRecognitionSupported();
+  const [query, setQuery] = useState('');
   const [customerId, setCustomerId] = useState('');
   const [type, setType] = useState<TransactionType>('gave');
   const [amountStr, setAmountStr] = useState('');
@@ -65,6 +67,7 @@ export function TransactionModal({
   const defaultCustomer = fixedCustomerId ?? '';
   const defaultDue = directQr ? summaries.find(s => s.customer.id === defaultCustomer)?.pending ?? 0 : 0;
   useEffect(() => {
+    setQuery('');
     setCollecting(directQr);
     if (!open) return;
     if (editingTransaction) {
@@ -104,7 +107,7 @@ export function TransactionModal({
       return;
     }
     setAmountStr((prev) => {
-      if (prev.length >= 9) return prev;
+      if (!prev.includes('.') && prev.length >= 10) return prev;
       if (prev === '0') return key;
       const dotIdx = prev.indexOf('.');
       if (dotIdx !== -1 && prev.length - dotIdx > 2) return prev;
@@ -201,288 +204,105 @@ export function TransactionModal({
     }
   };
 
+
+  const choosing = !fixedCustomerId && !editingTransaction;
+  const matches = choosing && !summary ? customers.filter(c =>
+    c.name.toLowerCase().includes(query.trim().toLowerCase()) || c.phone?.includes(query.trim())
+  ) : [];
   return (
     <>
-      <div
-        className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 sm:items-center sm:p-4"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="tx-modal-title"
-      >
-        <div
-          className="entry-sheet max-h-[96dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl p-4 shadow-2xl sm:rounded-3xl sm:p-5"
-          style={{
-            backgroundColor: 'var(--bg-card)',
-            color: 'var(--text-main)'
-          }}
-        >
-          {/* Header */}
-          <div className="mb-3 flex items-center justify-between">
-            <h2 id="tx-modal-title" className="text-lg font-bold">
-              {editingTransaction ? t('transaction.editEntry') : t('actions.addEntry')}
-            </h2>
-            <div className="flex items-center gap-2">
-              {!editingTransaction && onVoiceEntry && (
-                <button
-                  type="button"
-                  onClick={onVoiceEntry}
-                  aria-label={t('actions.voiceEntry')}
-                  aria-disabled={!speechSupported}
-                  title={speechSupported ? t('actions.voiceEntry') : t('voice.unsupported')}
-                  className={`flex h-11 items-center gap-1.5 rounded-xl px-3 text-xs font-bold ${
-                    speechSupported ? '' : 'opacity-60'
-                  }`}
-                  style={{
-                    backgroundColor: speechSupported ? '#F59E0B' : 'var(--bg-subtle)',
-                    color: speechSupported ? '#292524' : 'var(--text-muted)'
-                  }}
-                >
-                  {speechSupported ? (
-                    <Mic className="h-4 w-4 shrink-0" />
-                  ) : (
-                    <MicOff className="h-4 w-4 shrink-0" />
-                  )}
-                  <span>{t('actions.voiceEntry')}</span>
-                </button>
-              )}
-              {editingTransaction && onDelete && (
-                <button
-                  type="button"
-                  onClick={() => setConfirmDeleteOpen(true)}
-                  aria-label={t('actions.delete')}
-                  className="flex h-11 w-11 items-center justify-center rounded-xl"
-                  style={{ backgroundColor: 'var(--due-bg)', color: 'var(--due)' }}
-                >
-                  <Trash2 className="h-5 w-5" />
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label={t('actions.close')}
-                className="flex h-11 w-11 items-center justify-center rounded-xl"
-                style={{ backgroundColor: 'var(--bg-subtle)' }}
-              >
-                <X className="h-6 w-6" />
+      <FormSheet id="tx-modal-title" title={t(editingTransaction ? 'transaction.editEntry' : 'actions.addEntry')}
+        icon={BookOpen} busy={saving} onClose={onClose} suspended={confirmDeleteOpen}
+        actions={<>
+          {!editingTransaction && onVoiceEntry && <button type="button" disabled={saving} onClick={onVoiceEntry}
+            aria-label={t('actions.voiceEntry')} title={t(speechSupported ? 'actions.voiceEntry' : 'voice.unsupported')}>
+            {speechSupported ? <Mic size={19}/> : <MicOff size={19}/>}
+            <span className="hidden sm:inline">{t('actions.voiceEntry')}</span>
+          </button>}
+          {editingTransaction && onDelete && <button type="button" disabled={saving}
+            className="delete-entry" onClick={()=>setConfirmDeleteOpen(true)} aria-label={t('actions.delete')}>
+            <Trash2 size={19}/>
+          </button>}
+        </>}>
+        <fieldset className="sheet-fields entry-fields" disabled={saving}>
+          {voiceNotice && <p role="status">{voiceNotice}</p>}
+          {summary ? <div className="entry-person">
+            <UserRound size={19}/>
+            <strong>{summary.customer.name}</strong>
+            {summary.customer.phone && <small>•• {summary.customer.phone.slice(-4)}</small>}
+            {choosing && <button aria-label={t('actions.clear')} onClick={()=>{setCustomerId('');setQuery('');}}><X size={18}/></button>}
+          </div> : choosing && <>
+            <div className="sheet-input"><Search size={18}/>
+              <input id="tx-customer" data-first type="search" autoComplete="off"
+                aria-label={t('customers.selectCustomer')} placeholder={t('customers.searchPlaceholder')}
+                value={query} onChange={e=>setQuery(e.target.value)}/>
+            </div>
+            <div className="entry-matches">
+              {!matches.length && <p>{t('customers.noMatch')}</p>}
+              {matches.map(c=><button key={c.id} onClick={()=>{setCustomerId(c.id);setError('');}}>
+                <span>{c.name}</span>{c.phone && <small>•• {c.phone.slice(-4)}</small>}
+              </button>)}
+            </div>
+          </>}
+          <div className="rush-types">
+            {(['gave','received'] as const).map(kind=>{
+              const Icon=kind==='gave'?ArrowUpRight:ArrowDownLeft;
+              return <button key={kind} aria-pressed={type===kind} onClick={()=>setType(kind)}>
+                <Icon size={19}/><span>{t(kind==='gave'?'actions.gaveHint':'actions.receivedHint')}</span>
+              </button>;
+            })}
+          </div>
+          <div className="sheet-input entry-money">
+            ₹<input id="tx-amount" data-first={summary ? true : undefined} inputMode="none"
+              aria-label={t('transaction.amount')} value={amountStr} placeholder="0"
+              onChange={e=>{
+                const value=e.target.value.replace(',','.');
+                if (/^\d{0,10}(?:\.\d{0,2})?$/.test(value)) {
+                  setAmountStr(value==='.'?'0.':value);
+                  setError('');
+                }
+              }}/>
+            {amountStr && <button onClick={()=>setAmountStr('')}>{t('actions.clear')}</button>}
+          </div>
+          <BalancePreview due={summary?.pending} type={type} amount={Number(amountStr)} previous={editingTransaction ?? undefined}/>
+          {error && <p role="alert">{error}</p>}
+          {!editingTransaction && <>
+            <div className="rush-presets">
+              {[50,100,200,500].map(value=><button key={value} aria-pressed={Number(amountStr)===value}
+                onClick={()=>{setAmountStr(String(value));setError('');}}>₹{value}</button>)}
+            </div>
+            {type==='received' && due>0 && <div className="entry-collect">
+              <button onClick={()=>setAmountStr(String(due))}>{t('collection.full')} · {formatINR(due)}</button>
+              <button onClick={()=>{if (!amountStr) setAmountStr(String(due));setCollecting(true);}}>
+                <QrCode size={18}/>{t('collection.collect')}
               </button>
-            </div>
+            </div>}
+          </>}
+          <div className="entry-keys" role="group" aria-label={t('transaction.enterAmount')}>
+            {KEYPAD_KEYS.map(key=><button key={key} onClick={()=>handleKeyPress(key)}
+              aria-label={key==='BACK'?t('ledger.backspace'):key}>
+              {key==='BACK'?<Delete size={22}/>:key}
+            </button>)}
           </div>
-
-          {/* Offline voice fallback notice */}
-          {voiceNotice && (
-            <div
-              role="status"
-              className="mb-3 rounded-2xl px-3.5 py-2.5 text-xs font-bold"
-              style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--due)' }}
-            >
-              {voiceNotice}
-            </div>
-          )}
-
-          {/* Gave / Received Toggle */}
-          <div className="mb-3 grid grid-cols-2 gap-2.5">
-            <button
-              type="button"
-              onClick={() => setType('gave')}
-              aria-pressed={type === 'gave'}
-              className="flex min-h-14 flex-col items-center justify-center rounded-2xl border-2 px-3 py-2 transition"
-              style={{
-                backgroundColor: type === 'gave' ? 'var(--due-solid)' : 'var(--bg-app)',
-                borderColor: type === 'gave' ? 'var(--due-solid)' : 'var(--border-subtle)',
-                color: type === 'gave' ? '#FFFFFF' : 'var(--text-main)'
-              }}
-            >
-              <span className="flex items-center gap-1.5 text-base font-bold">
-                <ArrowUpRight className="h-5 w-5" aria-hidden="true" />
-                {t('actions.gave')}
-              </span>
-              <span className="text-[11px] opacity-90">{t('actions.gaveHint')}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setType('received')}
-              aria-pressed={type === 'received'}
-              className="flex min-h-14 flex-col items-center justify-center rounded-2xl border-2 px-3 py-2 transition"
-              style={{
-                backgroundColor: type === 'received' ? 'var(--paid-solid)' : 'var(--bg-app)',
-                borderColor: type === 'received' ? 'var(--paid-solid)' : 'var(--border-subtle)',
-                color: type === 'received' ? '#FFFFFF' : 'var(--text-main)'
-              }}
-            >
-              <span className="flex items-center gap-1.5 text-base font-bold">
-                <ArrowDownLeft className="h-5 w-5" aria-hidden="true" />
-                {t('actions.received')}
-              </span>
-              <span className="text-[11px] opacity-90">{t('actions.receivedHint')}</span>
-            </button>
-          </div>
-
-          {/* Customer dropdown when opened from FAB */}
-          {!fixedCustomerId && !editingTransaction && (
-            <div className="mb-3">
-              <label htmlFor="tx-customer" className="mb-1 block text-xs font-bold uppercase tracking-wide" style={{ color: 'var(--text-muted)' }}>
-                {t('customers.selectCustomer')}
-              </label>
-              <select
-                id="tx-customer"
-                value={customerId}
-                onChange={(e) => setCustomerId(e.target.value)}
-                className="min-h-12 w-full rounded-xl border px-3 text-base font-semibold"
-                style={{
-                  backgroundColor: 'var(--bg-app)',
-                  borderColor: 'var(--border-subtle)',
-                  color: 'var(--text-main)'
-                }}
-              >
-                <option value="">{t('customers.selectCustomer')}</option>
-                {customers.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}{c.phone && ' · ' + c.phone.slice(-4)}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-
-          {summary && <div className="mb-2 truncate text-base font-bold">{summary.customer.name} {summary.customer.phone && ' · ' + summary.customer.phone.slice(-4)}</div>}
-          <BalancePreview due={summary?.pending} type={type} amount={Number(amountStr)} previous={editingTransaction ?? undefined} />
-          {/* Large Amount Display */}
-          <div
-            className="mb-3 flex items-center justify-between rounded-2xl border px-4 py-3"
-            style={{
-              backgroundColor: 'var(--bg-app)',
-              borderColor: error ? 'var(--due)' : 'var(--border-subtle)'
-            }}
-          >
-            <span className="text-sm font-bold" style={{ color: 'var(--text-muted)' }}>
-              {t('transaction.amount')}
-            </span>
-            <div className="flex items-center gap-2">
-              <span
-                className="tabular-nums text-3xl font-extrabold"
-                style={{
-                  color: type === 'gave' ? 'var(--due)' : 'var(--paid)'
-                }}
-              >
-                ₹{amountStr || '0'}
-              </span>
-              {amountStr && (
-                <button
-                  type="button"
-                  onClick={() => setAmountStr('')}
-                  className="rounded-lg px-2 py-1 text-xs font-bold"
-                  style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--text-muted)' }}
-                >
-                  {t('actions.clear')}
-                </button>
-              )}
-            </div>
-          </div>
-
-          {error && (
-            <p className="mb-2 text-center text-sm font-bold" style={{ color: 'var(--due)' }}>
-              {error}
-            </p>
-          )}
-
-          <details className="entry-options" open={!!editingTransaction}>
-            <summary>{t('transaction.date')} · {date} · {t('transaction.note')}{note && ' ✓'}</summary>
-          <div className="mb-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            <div>
-              <label htmlFor="tx-date" className="mb-1 block text-xs font-bold" style={{ color: 'var(--text-muted)' }}>
-                {t('transaction.date')}
-              </label>
-              <input
-                id="tx-date"
-                type="date"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className="min-h-12 w-full rounded-xl border px-3 text-sm font-semibold"
-                style={{
-                  backgroundColor: 'var(--bg-app)',
-                  borderColor: 'var(--border-subtle)',
-                  color: 'var(--text-main)'
-                }}
-              />
-            </div>
-
-            <div>
-              <label htmlFor="tx-note" className="mb-1 block text-xs font-bold" style={{ color: 'var(--text-muted)' }}>
-                {t('transaction.note')}
-              </label>
-              <input
-                id="tx-note"
-                type="text"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                placeholder={t('transaction.notePlaceholder')}
-                className="min-h-12 w-full rounded-xl border px-3 text-sm"
-                style={{
-                  backgroundColor: 'var(--bg-app)',
-                  borderColor: 'var(--border-subtle)',
-                  color: 'var(--text-main)'
-                }}
-              />
-            </div>
-          </div>
-
+          <details className="entry-options" open={!!editingTransaction} onToggle={e=>{
+            if(e.currentTarget.open) e.currentTarget.scrollIntoView({block:'nearest'});
+          }}>
+            <summary><CalendarDays size={17}/>{date} · {t('transaction.note')}{note && ' ✓'}</summary>
+            <label>{t('transaction.date')}
+              <input id="tx-date" type="date" value={date} onChange={e=>setDate(e.target.value)}/>
+            </label>
+            <label>{t('transaction.note')}
+              <input id="tx-note" value={note} placeholder={t('transaction.notePlaceholder')} onChange={e=>setNote(e.target.value)}/>
+            </label>
           </details>
-          {!editingTransaction && (
-            <div className="mb-2 grid grid-cols-4 gap-2">
-              {[50, 100, 200, 500].map(value => (
-                <button key={value} type="button" className="min-h-12 flex-1 rounded-xl border font-bold"
-                  onClick={() => setAmountStr(String(value))}>₹{value}</button>
-              ))}
-              {type === 'received' && due > 0 && (
-                <button type="button" className="min-h-12 col-span-2 rounded-xl border px-1 text-sm font-bold"
-                  onClick={() => setAmountStr(String(due))}>
-                  {t('collection.full')} · {formatINR(due)}
-                </button>
-              )}
-              {type === 'received' && summary && due > 0 && (
-                <button type="button" className="min-h-12 col-span-2 rounded-xl border px-1 text-sm font-bold disabled:opacity-50"
-                  disabled={saving} onClick={() => setCollecting(true)}>
-                  {t('collection.collect')} {amountStr && '· ' + amount}
-                </button>
-              )}
-            </div>
-          )}
-
-          {/* Large Custom Numeric Keypad */}
-          <div className="mb-3 grid grid-cols-3 gap-2" role="group" aria-label={t('transaction.enterAmount')}>
-            {KEYPAD_KEYS.map((key) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => handleKeyPress(key)}
-                aria-label={key === 'BACK' ? 'Backspace' : key}
-                className="flex min-h-13 items-center justify-center rounded-xl text-2xl font-bold shadow-xs transition active:scale-95"
-                style={{
-                  backgroundColor: 'var(--bg-subtle)',
-                  color: 'var(--text-main)'
-                }}
-              >
-                {key === 'BACK' ? <Delete className="h-6 w-6" /> : key}
-              </button>
-            ))}
-          </div>
-
-          {/* Save Button */}
-          <button
-            type="button"
-            disabled={saving || !customerId || !(Number(amountStr) > 0)}
-            onClick={handleSave}
-            className="entry-save min-h-14 w-full rounded-2xl text-lg font-extrabold shadow-md transition active:scale-98 disabled:opacity-60"
-            style={{
-              backgroundColor: 'var(--primary)',
-              color: 'var(--primary-text)'
-            }}
-          >
-            {t('actions.save')}
+        </fieldset>
+        <div className="sheet-actions">
+          <button className="primary-submit" disabled={saving || !summary || !(Number(amountStr)>0)} onClick={handleSave}>
+            <Check size={19}/><span>{t(saving?'transaction.rushSaving':'actions.save')}</span>
+            {Number(amountStr)>0 && <span>· {amount}</span>}
           </button>
         </div>
-      </div>
+      </FormSheet>
 
       <ConfirmDialog
         open={confirmDeleteOpen}

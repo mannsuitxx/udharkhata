@@ -1,15 +1,13 @@
 import { LedgerLogo, OperatorCredit } from './Branding';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Capacitor, registerPlugin } from '@capacitor/core';
-import { FileText, Printer, QrCode, ReceiptText, X } from 'lucide-react';
+import { FileText, Download, Share2, QrCode, ReceiptText, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { AppSettings, Transaction } from '../types/ledger';
 import { formatINR, getTodayDateString, parseLocalDate } from '../utils/format';
 import { paymentUri, signed } from '../utils/collections';
 import './documents.css';
 
-const printer = registerPlugin<{ print(): Promise<void> }>('LedgerPrinter');
 type Props = {
   shop: string; name: string; phone?: string; rows: Transaction[];
   balances: Map<string, number>; receipt?: Transaction;
@@ -76,16 +74,59 @@ function Preview({shop,name,phone,rows,balances,receipt,payee,qr,close}: Props &
       .catch(() => { if (active) setError(true); });
     return () => { active = false; };
   }, [uri]);
-  async function print() {
-    const original = document.title;
+  const [file, setFile] = useState<File>();
+  const [pdfError, setPdfError] = useState(false);
+  const [shareHelp, setShareHelp] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const ready = !invalid && !(canPay && include && !image);
+  const issueDate = getTodayDateString();
+  useLayoutEffect(() => {
+    setFile(undefined);
+    setPdfError(false);
+    setShareHelp(false);
+    if (!ready || !sheet.current) return;
+    const paper = sheet.current;
+    const controller = new AbortController();
+    const filename = [shop,name,title,receipt?.date || to || issueDate]
+      .map(part => part.replace(/[^\p{L}\p{M}\p{N} ._-]/gu,'').trim().slice(0,40)).join(' - ') + '.pdf';
+    const timer = window.setTimeout(async () => {
+      try {
+        const { ledgerPdf } = await import('../utils/ledgerPdf');
+        if (controller.signal.aborted) return;
+        const result = await ledgerPdf(paper,filename,controller.signal);
+        if (!controller.signal.aborted) setFile(result);
+      } catch {
+        if (!controller.signal.aborted) setPdfError(true);
+      }
+    },100);
+    return () => { controller.abort(); clearTimeout(timer); };
+  },[ready,shop,name,phone,rows,balances,receipt,from,to,include,image,title,issueDate,i18n.language]);
+
+  function download() {
+    if (!file) return;
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(file);
+    link.download = file.name;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(()=>URL.revokeObjectURL(link.href),60000);
+  }
+  async function share() {
+    if (!file || sharing) return;
+    setSharing(true);
+    setShareHelp(false);
     try {
-      await document.fonts.ready;
-      await Promise.all(Array.from(sheet.current?.querySelectorAll('img') ?? [], img => img.decode()));
-      document.title = [shop,name,title,receipt?.date || to || getTodayDateString()].join(' - ');
-      if (Capacitor.getPlatform() === 'android') await printer.print();
-      else window.print();
-    } catch { setError(true); }
-    finally { document.title = original; }
+      const files = [file];
+      if (!navigator.share || !navigator.canShare?.({files})) {
+        setShareHelp(true);
+        download();
+        return;
+      }
+      await navigator.share({files,title});
+    } catch (err) {
+      if ((err as Error).name !== 'AbortError') setShareHelp(true);
+    } finally { setSharing(false); }
   }
   return <div className="ledger-print" role="dialog" aria-modal="true" aria-label={title}
     onKeyDown={event => { if (event.key === 'Escape') close(); }}>
@@ -93,9 +134,14 @@ function Preview({shop,name,phone,rows,balances,receipt,payee,qr,close}: Props &
       <div>
         <button ref={exit} aria-label={t('actions.cancel')} onClick={close}><X size={22}/></button>
         <strong>{title}</strong>
-        <button onClick={print} disabled={invalid || (canPay && include && !image)}>
-          <Printer size={18}/>{t('ledger.print')}
-        </button>
+        <div className="pdf-actions">
+          <button onClick={download} disabled={!file || sharing}>
+            <Download size={17}/>{t('ledger.downloadPdf')}
+          </button>
+          <button onClick={share} disabled={!file || sharing}>
+            <Share2 size={17}/>{t('ledger.sharePdf')}
+          </button>
+        </div>
       </div>
     </header>
     <aside className="doc-tools">
@@ -106,8 +152,9 @@ function Preview({shop,name,phone,rows,balances,receipt,payee,qr,close}: Props &
       </div>}
       {canPay && <label className="doc-include"><input type="checkbox" checked={include}
         onChange={e => setInclude(e.target.checked)}/><QrCode size={17}/>{t('ledger.addQr')}</label>}
-      <p>{t('ledger.hint')}</p>
-      {(invalid || error) && <p role="alert">{t(invalid ? 'ledger.invalid' : 'tools.failed')}</p>}
+      {shareHelp && <p role="status">{t('ledger.shareHelp')}</p>}
+      {ready && !file && !pdfError && <p role="status">{t('ledger.preparing')}</p>}
+      {(invalid || error || pdfError) && <p role="alert">{t(invalid ? 'ledger.invalid' : 'tools.failed')}</p>}
     </aside>
     {!invalid && <article className="doc-paper" ref={sheet}>
       <header>
