@@ -93,11 +93,31 @@ export async function flow({ rpc, shop, platform, owner, id, access }) {
     await click('Continue with Google');
     await admin.getByLabel('Authenticator code').fill('123456');
     await click('Verify and open');
+    await admin.getByText('Ends in the next 7 days').waitFor();
+    for (const width of [320, 360, 768, 1280]) {
+      await admin.setViewportSize({ width, height: 800 });
+      assert.ok(
+        await admin.evaluate(() => document.querySelector('.platform').scrollWidth <= innerWidth),
+      );
+      if (process.env.SCREENSHOTS) await admin.screenshot({ path: 'dist/owner' + width + '.png' });
+    }
+    await admin.setViewportSize({ width: 360, height: 780 });
+    await admin.getByText('Ends in the next 7 days').click();
+    await admin.locator('.shoprow').click();
+    await click('Shop payments');
+    await admin.getByText(/Example · Paid through/).waitFor();
+    await click('Dashboard');
     await click('Manage shops');
     await admin.locator('.shoprow').click();
     await click('View khata · logged');
     await admin.getByText(/Asha/).waitFor();
     await click('Back to shop');
+    await click('Shop activity');
+    await admin.getByLabel('Action', { exact: true }).selectOption('ledger');
+    await click('Search');
+    await admin.getByText('Viewed khata New Shop').first().waitFor();
+    assert.equal(await admin.getByText('Recorded payment New Shop').count(), 0);
+    await click('New Shop');
     admin.on('dialog', (d) => d.accept());
     for (const action of ['Pause shop', 'Reactivate']) {
       await admin.getByLabel('Reason').fill('Browser test');

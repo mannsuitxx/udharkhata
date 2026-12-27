@@ -18,12 +18,17 @@ try {
     ),
   );
   await db.exec(readFileSync('supabase/migrations/20261228000200_platform.sql', 'utf8'));
+  await db.exec(readFileSync('supabase/migrations/20261228000300_admin_reports.sql', 'utf8'));
   await db.exec(`insert into uk_platform.owners values('${admin}');
  grant usage on schema auth to authenticated;
  grant all on all tables in schema public to authenticated;
  set role authenticated;set test.uid='${admin}';set test.aal='aal1'`);
-  const rpc = async (op, args = {}) =>
-    (await db.query('select public.uk_admin($1,$2::jsonb) r', [op, JSON.stringify(args)])).rows[0].r;
+  const rpc = async (op, args = {}) => {
+    const fn = ['overview', 'renewals', 'payments', 'activity'].includes(op) ? 'uk_reports' : 'uk_admin';
+    return (await db.query('select public.' + fn + '($1,$2::jsonb) r', [op, JSON.stringify(args)]))
+      .rows[0].r;
+  };
+  await assert.rejects(rpc('overview'), /Authenticator/);
   await assert.rejects(rpc('dashboard'), /Authenticator/);
   await db.exec("set test.aal='aal2'");
   await rpc('login');
@@ -37,6 +42,7 @@ try {
   const platform = () => db.exec(`set test.uid='${admin}'`);
   await shop();
   await assert.rejects(rpc('shops'), /Platform owner/);
+  await assert.rejects(rpc('activity'), /Platform owner/);
   await db.exec(`insert into customers(id,shop_id,name) values('${customer}','${id}','Asha');
  insert into transactions(id,shop_id,customer_id,type,amount,date) values(gen_random_uuid(),'${id}','${customer}','gave',500,current_date)`);
   const access = async () => (await db.query('select uk_access() r')).rows[0].r.allowed;
@@ -69,13 +75,19 @@ try {
     code: 'TEST',
     amount: 80,
     reference: 'Example',
-    until: '2099-01-01',
+    until: new Date(Date.now() + 86400000).toISOString().slice(0, 10),
   };
   await rpc('payment', payment);
   await assert.rejects(rpc('payment', { ...payment, reference: 'Another' }), /Coupon unavailable/);
   assert.equal((await rpc('dashboard')).Revenue, 80);
   assert.equal((await rpc('shops', { filter: 'Paid' }))[0].shop_name, 'New Shop');
   assert.equal((await rpc('payments')).length, 1);
+  assert.equal((await rpc('overview')).months.at(-1).value, 80);
+  assert.equal((await rpc('renewals'))[0].id, id);
+  assert.equal((await rpc('renewals', { filter: 'Expired' })).length, 0);
+  assert.equal((await rpc('payments', { search: 'example', id })).length, 1);
+  assert.equal((await rpc('payments', { id: crypto.randomUUID() })).length, 0);
+  assert.equal((await rpc('activity', { id, filter: 'pause' })).length, 1);
   console.log('Platform database checks passed');
   if (process.argv.includes('--browser'))
     await (await import('./platform-flow.mjs')).flow({ rpc, owner, shop, platform, id, access });

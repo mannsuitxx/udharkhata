@@ -147,3 +147,309 @@
   color: #00695d;
   margin-top: 6px;
 }
+.platform header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  line-height: 1.2;
+  padding-block: 12px;
+  background: #fff;
+  color: #123b38;
+  border-bottom: 1px solid #dfe8e6;
+}
+.platform header button {
+  margin-left: auto;
+  color: #135c56;
+  font-size: 14px;
+  background: #eef6f5;
+}
+.platform .mark,
+.platform .initial {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: #ffb940;
+  color: #203831;
+  font-weight: 750;
+}
+.platform .tag,
+.platform .badge {
+  padding: 4px 8px;
+  background: #def5e9;
+  border-radius: 8px;
+  color: #166046;
+  font-size: 12px;
+  font-weight: 650;
+}
+.platform .tag {
+  background: #e8f1f0;
+  color: #285654;
+}
+.platform .stopped {
+  color: #953911;
+  background: #ffeadc;
+}
+.platform button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: background 0.15s;
+}
+.platform button:hover:not(:disabled) {
+  filter: brightness(0.95);
+}
+.platform :focus-visible {
+  outline: 3px solid #d28b19;
+  outline-offset: 2px;
+}
+.platform .login {
+  padding: 26px;
+  box-shadow: 0 14px 42px #143c3610;
+}
+.platform .login small {
+  margin-top: 16px;
+}
+.platform .login button {
+  width: 100%;
+}
+.platform h1 {
+  font-size: clamp(23px, 5vw, 30px);
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+  margin: 12px 0;
+}
+.platform h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: auto;
+  font-size: 17px;
+}
+.platform .title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+.platform .back,
+.platform .refresh {
+  background: transparent;
+  color: #00675d;
+  font-size: 14px;
+  padding-inline: 0;
+}
+.platform .refresh {
+  min-width: 44px;
+  background: white;
+  border: 1px solid #d6e3e0;
+}
+.platform .revenue {
+  background: linear-gradient(125deg, #054b48, #076961);
+  color: #fff;
+  border: none;
+  padding: 20px;
+}
+.platform .revenue small {
+  color: #cbf1e8;
+}
+.platform .revenue b {
+  color: white;
+  font-size: 29px;
+  letter-spacing: -0.03em;
+}
+.platform .revenue button {
+  background: #ffffff17;
+  font-size: 14px;
+}
+.platform .bars {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 5px;
+  text-align: center;
+  margin: 12px 0;
+  font-size: 12px;
+}
+.platform .bars > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: end;
+  align-items: center;
+  min-width: 0;
+}
+.platform .bars span {
+  max-width: 100%;
+}
+.platform .bars i {
+  display: block;
+  width: 65%;
+  border-radius: 5px;
+  background: #89d9c2;
+  margin: 6px auto;
+}
+.platform .bars > div:last-child i {
+  background: #ffc55d;
+}
+.platform .metrics {
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+}
+.platform .metrics button {
+  background: white;
+  border: 1px solid #d6e3e0;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 12px;
+  gap: 2px;
+}
+.platform .metrics small {
+  font-size: 13px;
+  font-weight: 500;
+}
+.platform .renew button {
+  background: white;
+  color: #173437;
+  display: flex;
+  width: 100%;
+  padding-inline: 0;
+  font-size: 15px;
+  font-weight: 500;
+  border-bottom: 1px solid #ebefed;
+  border-radius: 0;
+}
+.platform .renew strong {
+  margin-left: auto;
+  color: #006b60;
+}
+.platform .renew small {
+  margin-top: 12px;
+}
+.platform .initial {
+  background: #e2f2ee;
+  color: #086a60;
+}
+.platform .shoprow {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  gap: 10px;
+}
+.platform .shoprow small {
+  font-weight: 450;
+  font-size: 13px;
+}
+.platform .links {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+.platform .links button {
+  flex: auto;
+  font-size: 14px;
+}
+.platform .links button:not(:first-child) {
+  background: #e7f3ef;
+  color: #07655b;
+}
+.platform .filters {
+  display: flex;
+  align-items: center;
+  margin-bottom: 16px;
+}
+.platform .filters :is(input, select) {
+  margin: 0;
+}
+.platform .filters select {
+  flex: 1 1 120px;
+}
+.platform .filters input {
+  flex: 2 1 240px;
+}
+.platform footer {
+  text-align: center;
+  font-size: 13px;
+  margin-top: 32px;
+}
+.platform nav {
+  position: sticky;
+  top: 0;
+  background: #f3f7f6;
+  z-index: 2;
+  padding: 8px 0;
+}
+.platform nav button {
+  background: transparent;
+}
+.platform nav .selected {
+  background: #075951;
+}
+@media (max-width: 740px) {
+  .platform nav {
+    position: fixed;
+    inset: auto 0 0;
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 0;
+    background: white;
+    border-top: 1px solid #d7e6e0;
+    padding: 6px 2px calc(6px + env(safe-area-inset-bottom));
+    box-shadow: 0 -5px 20px #07342e08;
+  }
+  .platform nav button {
+    padding: 7px 0;
+    flex-direction: column;
+    gap: 4px;
+    font-size: clamp(9px, 2.7vw, 12px);
+    color: #50706b;
+    font-weight: 600;
+  }
+  .platform nav .selected {
+    background: #e0f3ed;
+    color: #006158;
+  }
+  .platform main {
+    padding-top: 6px;
+    padding-bottom: calc(100px + env(safe-area-inset-bottom));
+  }
+  .platform .metrics {
+    grid-template-columns: repeat(6, 1fr);
+  }
+  .platform .metrics button {
+    grid-column: span 2;
+    padding: 10px;
+  }
+  .platform .metrics button:nth-child(n + 4) {
+    grid-column: span 3;
+  }
+  .platform section {
+    padding: 14px;
+  }
+  .platform .shoprow {
+    gap: 7px;
+  }
+  .platform header {
+    gap: 7px;
+    font-size: 15px;
+  }
+  .platform .bars {
+    font-size: 11px;
+  }
+  .platform .title h2 {
+    font-size: 16px;
+  }
+}
+@media (max-width: 355px) {
+  .platform .tag,
+  .platform .shoprow svg {
+    display: none;
+  }
+  .platform .shoprow {
+    grid-template-columns: auto 1fr auto;
+  }
+  .platform .title {
+    flex-wrap: wrap;
+  }
+}
