@@ -1,3 +1,4 @@
+import { BalancePreview } from '../components/BalancePreview';
 import type { CustomerSummary } from '../types/ledger';
 import { creditWarning } from '../utils/collections';
 import { ArrowDownLeft, ArrowUpRight, CheckCircle2, Mic, Zap } from 'lucide-react';
@@ -23,7 +24,7 @@ const QUICK_AMOUNTS = [100, 200, 500, 1000];
 
 export function RushModePage({ summaries, customers, onAddCustomer, onSpeakEntry, onSave }: RushModePageProps) {
   const { t } = useTranslation();
-  const [customerId, setCustomerId] = useState(customers[0]?.id ?? '');
+  const [customerId, setCustomerId] = useState('');
   const [type, setType] = useState<TransactionType>('gave');
   const [amount, setAmount] = useState('');
   const [saving, setSaving] = useState(false);
@@ -31,17 +32,18 @@ export function RushModePage({ summaries, customers, onAddCustomer, onSpeakEntry
 
   useEffect(() => {
     if (!customers.some((customer) => customer.id === customerId)) {
-      setCustomerId(customers[0]?.id ?? '');
+      setCustomerId('');
     }
   }, [customers, customerId]);
 
   const handleSave = async () => {
+    if (saving) return;
     const parsedAmount = Number(amount);
     if (!customerId) {
       setFeedback({ message: t('customers.selectCustomer'), isError: true });
       return;
     }
-    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0 || parsedAmount >= 1e10 || !/^\d+(?:\.\d{1,2})?$/.test(amount)) {
       setFeedback({ message: t('transaction.amountRequired'), isError: true });
       return;
     }
@@ -58,6 +60,7 @@ export function RushModePage({ summaries, customers, onAddCustomer, onSpeakEntry
         date: getTodayDateString()
       });
       setAmount('');
+      setCustomerId('');
       setFeedback({ message: t('transaction.rushSaved'), isError: false });
     } catch {
       setFeedback({ message: t('transaction.rushSaveError'), isError: true });
@@ -87,7 +90,7 @@ export function RushModePage({ summaries, customers, onAddCustomer, onSpeakEntry
 
   return (
     <section
-      className="space-y-4 rounded-2xl p-4 pb-28 shadow-xs"
+      className="rush-view space-y-3 rounded-2xl p-4 pb-28 shadow-xs"
       style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-subtle)' }}
     >
       <div className="flex items-center gap-2">
@@ -111,7 +114,7 @@ export function RushModePage({ summaries, customers, onAddCustomer, onSpeakEntry
         <label htmlFor="rush-customer" className="mb-1.5 block text-xs font-bold" style={{ color: 'var(--text-muted)' }}>
           {t('customers.selectCustomer')}
         </label>
-        <select
+        <select disabled={saving}
           id="rush-customer"
           value={customerId}
           onChange={(event) => {
@@ -125,9 +128,10 @@ export function RushModePage({ summaries, customers, onAddCustomer, onSpeakEntry
             color: 'var(--text-main)'
           }}
         >
+          <option value="">{t('customers.selectCustomer')}</option>
           {customers.map((customer) => (
             <option key={customer.id} value={customer.id}>
-              {customer.name}
+              {customer.name}{customer.phone && ' · ' + customer.phone.slice(-4)}
             </option>
           ))}
         </select>
@@ -217,6 +221,7 @@ export function RushModePage({ summaries, customers, onAddCustomer, onSpeakEntry
         </div>
       </div>
 
+      <BalancePreview due={summaries.find(s => s.customer.id === customerId)?.pending} type={type} amount={Number(amount)} />
       {feedback && (
         <p
           role={feedback.isError ? 'alert' : 'status'}
@@ -231,7 +236,7 @@ export function RushModePage({ summaries, customers, onAddCustomer, onSpeakEntry
       <button
         type="button"
         onClick={() => void handleSave()}
-        disabled={saving}
+        disabled={saving || !customerId || !(Number(amount) > 0)}
         className="min-h-14 w-full rounded-2xl text-lg font-extrabold shadow-md transition active:scale-98 disabled:opacity-60"
         style={{ backgroundColor: 'var(--primary)', color: 'var(--primary-text)' }}
       >

@@ -1,3 +1,5 @@
+import { pendingPayee, saveShopPayee } from './db/payees';
+import { formatINR } from './utils/format';
 import { App as CapApp } from '@capacitor/app';
 import { Browser } from '@capacitor/browser';
 import { Capacitor } from '@capacitor/core';
@@ -94,6 +96,10 @@ export function App() {
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
   const [txVoiceNotice, setTxVoiceNotice] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (window.innerWidth < 768) window.scrollTo(0, 0);
+  }, [activeTab, selectedCustomerId]);
+
   const [voiceModalOpen, setVoiceModalOpen] = useState(false);
   const [voiceFixedCustomerId, setVoiceFixedCustomerId] = useState<string | null>(null);
   const [offlineBanner, setOfflineBanner] = useState<string | null>(null);
@@ -103,7 +109,7 @@ export function App() {
 
   useEffect(() => {
     if (!settingsReady) return;
-    const timer = window.setTimeout(() => setSplashIntroDone(true), 1200);
+    const timer = window.setTimeout(() => setSplashIntroDone(true), 160);
     return () => window.clearTimeout(timer);
   }, [settingsReady]);
 
@@ -323,11 +329,11 @@ export function App() {
 
   const hasPendingChanges = useMemo(() => {
     if (!shop) return false;
-    if (shop.syncStatus === 'pending') return true;
+    if (shop.syncStatus === 'pending' || pendingPayee(settings, shop.id)) return true;
     if ((rawCustomers ?? []).some((c) => c.syncStatus === 'pending')) return true;
     if ((rawTransactions ?? []).some((t) => t.syncStatus === 'pending')) return true;
     return false;
-  }, [shop, rawCustomers, rawTransactions]);
+  }, [shop, settings, rawCustomers, rawTransactions]);
 
   const syncState: AppSyncState = useMemo(() => {
     if (!isOnline || !isSupabaseConfigured) return 'offline';
@@ -492,7 +498,7 @@ export function App() {
       const updatedPending =
         Math.round((previousPending + (type === 'gave' ? amount : -amount)) * 100) / 100;
       const toastMsg = buildVisualSaveToast(type, amount, customerName, t);
-      showToastWithUndo(toastMsg, undo ?? null);
+      showToastWithUndo(toastMsg + ' · ' + t(updatedPending < 0 ? 'customers.advanceTag' : 'tools.balance') + ' ' + formatINR(Math.abs(updatedPending)), undo ?? null);
 
       const ttsEnabled = settings.ttsEnabled ?? true;
       const ttsVolume = settings.ttsVolume ?? 1;
@@ -660,7 +666,7 @@ export function App() {
           {saveToast && (
             <div
               role="status"
-              className="mb-2.5 flex items-center justify-between gap-2 rounded-2xl px-3.5 py-2 text-base font-bold shadow-sm"
+              className="save-notice mb-2.5 flex items-center justify-between gap-2 rounded-2xl px-3.5 py-2 text-base font-bold shadow-sm"
               style={{
                 backgroundColor: 'var(--paid-bg)',
                 color: 'var(--paid)',
@@ -777,7 +783,7 @@ export function App() {
           ) : (
             <div className="mx-auto max-w-2xl">
               <SettingsPage
-                onPayeeChange={async upiPayee => { await ledgerRepo.updateSettings({ upiPayee }); }}
+                onPayeeChange={async upiPayee => { await saveShopPayee(shop.id, upiPayee); scheduleSync(); }}
                 onBiometric={async biometric => { await ledgerRepo.updateSettings({ biometric }); }}
                 onQrChange={async (image) => {
                   await ledgerRepo.updateSettings({ upiQr: image ? { shopId: shop.id, image } : undefined });
@@ -864,7 +870,7 @@ export function App() {
 
       {!showingMobileDetail && (
         <>
-          {activeTab !== 'rush' && (
+          {activeTab === 'customers' && (
             <QuickAddFab
               onAddCustomer={openAddCustomer}
               onAddEntry={() => openAddTransaction(null, 'gave')}
@@ -909,7 +915,7 @@ export function App() {
 
       <TransactionModal
         directQr={directQr}
-        savePayee={async upiPayee => { await ledgerRepo.updateSettings({ upiPayee }); }}
+        savePayee={async upiPayee => { await saveShopPayee(shop.id, upiPayee); scheduleSync(); }}
         payee={settings.upiPayee?.shopId === shop.id ? settings.upiPayee : undefined}
         qr={settings.upiQr?.shopId === shop.id ? settings.upiQr.image : undefined}
         summaries={summaries}

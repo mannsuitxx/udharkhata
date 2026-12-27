@@ -95,7 +95,7 @@ export function CustomersPage({
 }: CustomersPageProps) {
   const { t, i18n } = useTranslation();
   const [query, setQuery] = useState('');
-  const [sortBy, setSortBy] = useState<CustomerSort>('highestDue');
+  const [sortBy, setSortBy] = useState<CustomerSort>('recent');
   const [sortMenuOpen, setSortMenuOpen] = useState(false);
   const sortMenuRef = useRef<HTMLDivElement | null>(null);
 
@@ -162,7 +162,7 @@ export function CustomersPage({
         if (sortBy === 'name') {
           return a.customer.name.localeCompare(b.customer.name, i18n.language);
         }
-        // Default: highestDue (overdue first, then highest pending, then newest)
+        // highestDue (overdue first, then highest pending, then newest)
         if (a.isOverdue !== b.isOverdue) return a.isOverdue ? -1 : 1;
         if (a.pending !== b.pending) return b.pending - a.pending;
         return b.customer.createdAt - a.customer.createdAt;
@@ -236,7 +236,7 @@ export function CustomersPage({
       {/* Compact Summary Card (scrolls away so Search+Filters stay sticky) */}
       <section
         aria-label={t('customers.totalPending')}
-        className="mb-2 rounded-2xl px-3.5 py-2.5 shadow-xs"
+        className="market-card mb-3"
         style={{
           backgroundColor: 'var(--bg-card)',
           border: '1px solid var(--border-subtle)'
@@ -264,7 +264,7 @@ export function CustomersPage({
         </div>
 
         <div
-          className="mt-2 flex items-center justify-between gap-2 border-t pt-1.5 text-sm font-bold"
+          className="daily-grid mt-3 grid grid-cols-2 gap-2 border-t pt-3 text-sm font-bold"
           style={{ borderColor: 'var(--border-subtle)' }}
         >
           <span className="inline-flex min-w-0 items-center gap-1 truncate" style={{ color: 'var(--due)' }}>
@@ -333,13 +333,13 @@ export function CustomersPage({
               title={t('customers.sortLabel')}
               className="relative flex h-12 w-12 items-center justify-center rounded-2xl border shadow-xs transition active:scale-95"
               style={{
-                backgroundColor: sortBy === 'highestDue' ? 'var(--bg-card)' : 'var(--bg-subtle)',
-                borderColor: sortBy === 'highestDue' ? 'var(--border-subtle)' : 'var(--primary)',
-                color: sortBy === 'highestDue' ? 'var(--text-main)' : 'var(--primary)'
+                backgroundColor: sortBy === 'recent' ? 'var(--bg-card)' : 'var(--bg-subtle)',
+                borderColor: sortBy === 'recent' ? 'var(--border-subtle)' : 'var(--primary)',
+                color: sortBy === 'recent' ? 'var(--text-main)' : 'var(--primary)'
               }}
             >
               <ArrowUpDown className="h-5 w-5" aria-hidden="true" />
-              {sortBy !== 'highestDue' && (
+              {sortBy !== 'recent' && (
                 <span
                   className="absolute top-2 right-2 h-2 w-2 rounded-full"
                   style={{ backgroundColor: 'var(--primary)' }}
@@ -450,6 +450,7 @@ export function CustomersPage({
           <p className="text-base font-semibold" style={{ color: 'var(--text-muted)' }}>
             {t('customers.noMatch')}
           </p>
+          <button className="block mx-auto min-h-12 rounded-xl bg-teal-800 px-5 font-bold text-white" onClick={onAddFirstCustomer}>{t('actions.addCustomer')}</button>
           {(query || filter !== 'all') && (
             <button
               type="button"
@@ -465,7 +466,14 @@ export function CustomersPage({
           )}
         </div>
       ) : (
-        <ul className="mt-1 space-y-2">
+        <>
+        <div className="flex items-center justify-between gap-2 text-sm">
+          <h2 className="font-bold">{sortOptions.find(opt => opt.id === sortBy)?.label} · {filtered.length}</h2>
+          <button className="flex min-h-12 items-center gap-2 font-bold text-[var(--primary)]" onClick={onAddFirstCustomer}>
+            <UserPlus size={18}/>{t('actions.addCustomer')}
+          </button>
+        </div>
+        <ul className="customer-book">
           {filtered.map((item) => {
             const avatarColors = getAvatarColors(item.customer.id);
             const isSelected = selectedCustomerId === item.customer.id;
@@ -505,12 +513,12 @@ export function CustomersPage({
                       >
                         {getInitials(item.customer.name)}
                       </span>
-                      <span className="truncate text-base font-extrabold leading-tight">
-                        {item.customer.name}
+                      <span className="min-w-0"><strong className="block truncate">{item.customer.name}</strong>
+                        {item.customer.phone && <small className="block text-[var(--text-muted)]">•••• {item.customer.phone.slice(-4)}</small>}
                       </span>
                     </div>
 
-                    <div className="flex shrink-0 items-center gap-1 text-right">
+                    <div className="flex max-w-[49%] flex-wrap items-center justify-end gap-1 text-right">
                       {item.pending > 0 ? (
                         <ArrowUpRight
                           className="h-4 w-4 shrink-0"
@@ -531,10 +539,11 @@ export function CustomersPage({
                         />
                       )}
                       <span
-                        className="tabular-nums text-xl font-black leading-none"
+                        className="tabular-nums text-lg font-bold leading-none break-all"
                         style={{ color: item.pending > 0 ? 'var(--due)' : 'var(--paid)' }}
                       >
                         {formatINR(Math.abs(item.pending))}
+                        <small className="block mt-1 text-xs">{t(item.pending > 0 ? 'customers.dueTag' : item.pending < 0 ? 'customers.advanceTag' : 'customers.settledTag')}</small>
                       </span>
                     </div>
                   </button>
@@ -546,11 +555,11 @@ export function CustomersPage({
                       onClick={() => onSelectCustomer(item.customer.id)}
                       className="flex min-h-12 min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5 text-left"
                     >
-                      <StatusBadge
+                      {item.isOverdue && <StatusBadge
                         status={item.status}
                         overdueDays={item.oldestUnpaidDays}
                         compact
-                      />
+                      />}
                       {lastDateLabel ? (
                         <span className="truncate text-sm font-medium" style={{ color: 'var(--text-muted)' }}>
                           {lastDateLabel}
@@ -590,6 +599,7 @@ export function CustomersPage({
             );
           })}
         </ul>
+        </>
       )}
     </div>
   );

@@ -398,6 +398,7 @@ export class DexieLedgerRepository implements LedgerRepository {
         upiQr: undefined,
         biometric: false,
         upiPayee: undefined,
+        payeeSync: undefined,
         pullCursors: undefined,
         lastServerCursor: null
       });

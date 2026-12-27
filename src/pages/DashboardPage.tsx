@@ -24,12 +24,12 @@ export function DashboardPage({
   const { t } = useTranslation();
 
   return (
-    <div className="space-y-4 pb-28">
+    <div className="summary-view space-y-4 pb-28">
       <h2 className="px-1 text-lg font-extrabold">{t('dashboard.title')}</h2>
 
       {/* Total Pending in Market */}
       <div
-        className="rounded-3xl p-5 shadow-sm"
+        className="market-card"
         style={{
           backgroundColor: 'var(--bg-card)',
           border: '1px solid var(--border-subtle)'
@@ -82,7 +82,7 @@ export function DashboardPage({
         </div>
       </div>
 
-      <Reports rows={rows} summaries={summaries} select={onSelectCustomer} />
+
       {/* Overdue Customers Count */}
       <button
         type="button"
@@ -127,6 +127,7 @@ export function DashboardPage({
       </button>
 
       {/* Top 5 Customers with Highest Dues */}
+      <Reports rows={rows} summaries={summaries} select={onSelectCustomer} />
       <section className="space-y-2.5">
         <h3 className="px-1 text-sm font-bold uppercase tracking-wide" style={{ color: 'var(--text-muted)' }}>
           {t('dashboard.topDues')}

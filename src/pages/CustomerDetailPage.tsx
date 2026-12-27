@@ -1,3 +1,4 @@
+import { PaymentCode } from '../components/Upi';
 import { Plan } from '../components/Plan';
 import { Documents } from '../components/Documents';
 import { runningBalances } from '../utils/collections';
@@ -41,6 +42,7 @@ export function CustomerDetailPage({
   onDeleteCustomer
 }: CustomerDetailPageProps) {
   const { t, i18n } = useTranslation();
+  const [sharing, setSharing] = useState(false);
   const [confirmDeleteCustomer, setConfirmDeleteCustomer] = useState(false);
 
   const sortedTransactions = useMemo(() => {
@@ -57,7 +59,7 @@ export function CustomerDetailPage({
   const documentProps = { phone: customer.phone, payee, qr, shop: shopName, name: customer.name, rows: sortedTransactions, balances };
 
   return (
-    <div className="space-y-4 pb-10">
+    <div className="account-view space-y-3">
       {/* Customer Header & Big Pending Balance Card */}
       <section
         className="rounded-3xl p-4 shadow-sm"
@@ -110,15 +112,15 @@ export function CustomerDetailPage({
 
         {/* Big Pending Amount */}
         <div
-          className="mt-4 flex flex-col items-center rounded-2xl p-4 text-center"
+          className="market-card mt-3 flex flex-col items-center rounded-2xl p-4 text-center"
           style={{ backgroundColor: 'var(--bg-app)' }}
         >
           <span className="text-xs font-bold uppercase tracking-wide" style={{ color: 'var(--text-muted)' }}>
-            {t('customers.totalPending')}
+            {t(summary.pending > 0 ? 'customers.totalPending' : summary.pending < 0 ? 'customers.advanceTag' : 'customers.settledTag')}
           </span>
           <p
-            className="tabular-nums mt-1 text-4xl font-black"
-            style={{ color: summary.pending > 0 ? 'var(--due)' : 'var(--paid)' }}
+            className="tabular-nums mt-1 font-black"
+            style={{ fontSize: Math.abs(summary.pending) >= 1e7 ? '1.65rem' : '2.25rem', color: summary.pending > 0 ? 'var(--due)' : 'var(--paid)' }}
           >
             {formatINR(Math.abs(summary.pending))}
           </p>
@@ -130,50 +132,27 @@ export function CustomerDetailPage({
           </div>
         </div>
 
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <button className="flex min-h-14 items-center justify-center gap-2 rounded-xl bg-teal-800 px-2 text-sm font-bold text-white hover:bg-teal-900"
+        <div className={summary.pending > 0 ? "mt-3 grid grid-cols-2 gap-2" : "mt-3 grid"}>
+          {summary.pending > 0 && <button className="flex min-h-14 items-center justify-center gap-2 rounded-xl bg-teal-800 px-2 text-sm font-bold text-white hover:bg-teal-900"
             onClick={onCollect}>
             <QrCode className="size-6 shrink-0" />{t('ledger.collect')}
-          </button>
+          </button>}
           <Documents {...documentProps} />
         </div>
-        {summary.pending > 0 && <a
+        {summary.pending > 0 && <details className="reminder-preview" onToggle={e => setSharing(e.currentTarget.open)}><summary><MessageSquare size={18}/>{t('actions.remind')} · WhatsApp</summary>
+          <p>{reminder}</p><a
           href={'https://wa.me/' + (phone.length === 10 ? '91' + phone : phone) + '?text=' + encodeURIComponent(reminder)}
           target="_blank" rel="noopener noreferrer"
           className="mt-1 flex min-h-11 items-center justify-center gap-2 text-sm font-semibold"
           style={{ color: 'var(--primary)' }}>
           <MessageSquare className="size-4" />{t('actions.remind')} · WhatsApp
-        </a>}
+        </a>
+          {sharing && <div className="grid gap-2 text-center">
+            <Documents {...documentProps} />
+            {(payee || qr) && <PaymentCode key={customer.id} payee={payee} fallback={qr} phone={customer.phone} amount={summary.pending} />}
+          </div>}
+        </details>}
       </section>
-
-      {/* Two Large Action Buttons: Gave & Received */}
-      <div className="grid grid-cols-2 gap-3">
-        <button
-          type="button"
-          onClick={() => onAddTransaction('gave')}
-          className="flex min-h-16 flex-col items-center justify-center rounded-2xl px-4 py-3 text-white shadow-md transition active:scale-97"
-          style={{ backgroundColor: 'var(--due)' }}
-        >
-          <span className="flex items-center gap-1.5 text-lg font-extrabold">
-            <ArrowUpRight className="h-6 w-6" strokeWidth={2.5} aria-hidden="true" />
-            {t('actions.gave')}
-          </span>
-          <span className="text-xs opacity-90">{t('actions.gaveHint')}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onAddTransaction('received')}
-          className="flex min-h-16 flex-col items-center justify-center rounded-2xl px-4 py-3 text-white shadow-md transition active:scale-97"
-          style={{ backgroundColor: 'var(--paid)' }}
-        >
-          <span className="flex items-center gap-1.5 text-lg font-extrabold">
-            <ArrowDownLeft className="h-6 w-6" strokeWidth={2.5} aria-hidden="true" />
-            {t('actions.received')}
-          </span>
-          <span className="text-xs opacity-90">{t('actions.receivedHint')}</span>
-        </button>
-      </div>
 
       {/* Transaction Timeline */}
       <Plan customer={customer} deleted={deleted} sync={sync} />
@@ -265,6 +244,35 @@ export function CustomerDetailPage({
           </ul>
         )}
       </section>
+
+      {/* Two Large Action Buttons: Gave & Received */}
+      <div className="entry-bar grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          onClick={() => onAddTransaction('gave')}
+          className="flex min-h-16 flex-col items-center justify-center rounded-2xl px-1 py-2 text-white shadow-md transition active:scale-97"
+          style={{ backgroundColor: 'var(--due-solid)' }}
+        >
+          <span className="flex items-center gap-1.5 text-base font-bold">
+            <ArrowUpRight className="h-6 w-6" strokeWidth={2.5} aria-hidden="true" />
+            {t('actions.gave')}
+          </span>
+          <span className="text-xs opacity-90">{t('actions.gaveHint')}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onAddTransaction('received')}
+          className="flex min-h-16 flex-col items-center justify-center rounded-2xl px-1 py-2 text-white shadow-md transition active:scale-97"
+          style={{ backgroundColor: 'var(--paid-solid)' }}
+        >
+          <span className="flex items-center gap-1.5 text-base font-bold">
+            <ArrowDownLeft className="h-6 w-6" strokeWidth={2.5} aria-hidden="true" />
+            {t('actions.received')}
+          </span>
+          <span className="text-xs opacity-90">{t('actions.receivedHint')}</span>
+        </button>
+      </div>
 
       <ConfirmDialog
         open={confirmDeleteCustomer}

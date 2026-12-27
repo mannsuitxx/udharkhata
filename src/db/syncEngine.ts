@@ -1,3 +1,4 @@
+import { syncShopPayee } from './payees';
 import { pages, type PageKey } from './pages';
 import type { AppLanguage } from '../i18n';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
@@ -334,6 +335,7 @@ export async function syncWithCloud(shopId: string): Promise<SyncResult> {
         await ledgerRepo.updateSettings({ lastServerCursor: nextCursor, pullCursors: { shopId, customers, transactions } });
       }
 
+      await syncShopPayee(supabase, shopId);
       return { status: 'synced' };
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Sync failed';

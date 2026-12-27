@@ -12,7 +12,7 @@ export function PayeeForm({ shopId, payee, save }: {
 }) {
   const { t } = useTranslation();
   const [status, setStatus] = useState('');
-  return <form onChange={() => setStatus('')} className="space-y-2 border-t pt-3" key={payee?.id} onSubmit={async e => {
+  return <form onChange={() => setStatus('')} className="space-y-2 border-t pt-3" key={JSON.stringify([shopId, payee?.id, payee?.name])} onSubmit={async e => {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
     const id = String(form.get('id')).trim();
@@ -34,8 +34,8 @@ export function PayeeForm({ shopId, payee, save }: {
     </label>
     <button type="submit" className="min-h-12 rounded-xl bg-teal-800 px-4 font-bold text-white">{t('actions.save')}</button>
     {payee && <button type="button" className="min-h-12 px-3" onClick={async () => {
-      await save(undefined);
-      setStatus('');
+      try { await save(undefined); setStatus(''); }
+      catch { setStatus(t('tools.failed')); }
     }}>{t('collection.remove')}</button>}
     <p role="status">{status}</p>
   </form>;
@@ -72,9 +72,10 @@ export function PaymentCode({ payee, fallback, amount, phone }: {
   return <>
     {error && <p role="alert">{t('tools.failed')}</p>}
     {qr && <img src={qr} className="mx-auto max-h-[34dvh] rounded-2xl border border-slate-200 bg-white object-contain" alt={t('collection.setup')} />}
+    <strong className="block text-2xl tabular-nums">{formatted}</strong>
     {uri && <p className="break-all text-sm">{payee!.name} · {payee!.id}</p>}
     <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-950">{t(uri ? 'tools.check' : 'collection.verify', { amount: formatted })}</p>
-    <div className="flex flex-wrap justify-center gap-2 text-sm font-bold [&>*]:rounded-xl [&>*]:border [&>*]:px-3">
+    <div className="qr-actions flex flex-wrap justify-center gap-2 text-sm font-bold [&>*]:rounded-xl [&>*]:border [&>*]:px-3">
       {payee && fallback && <button className="min-h-11" onClick={() => setUseStatic(!useStatic)}>
         {t(uri ? 'tools.static' : 'tools.dynamic')}
       </button>}

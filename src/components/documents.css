@@ -39,7 +39,14 @@ body:has(.ledger-print) { overflow:hidden }
 .doc-paper th { background:#edf4f4; font-size:13px; color:#244750 }
 .doc-paper td:first-child,.doc-paper th:first-child { text-align:left; width:31% }
 .doc-paper td small { display:block; margin-top:3px; white-space:pre-wrap }
+.doc-paper tbody tr:nth-child(even) { background:#f5f9f8 }
+.doc-paper td:nth-child(2) { color:#983709 }
+.doc-paper td:nth-child(3) { color:#126445 }
 .doc-paper td:last-child { font-weight:700 }
+.doc-code { background:#ecf7f4; border:1px solid #c4ded7; padding:10px; border-radius:12px; max-width:65% }
+.doc-code img { flex:none }
+.doc-paper footer { gap:16px }
+.doc-paper table { font-variant-numeric:tabular-nums }
 .doc-paper footer { border-top:2px solid #285d5c; padding-top:16px }
 .doc-code img { width:128px; max-height:180px; object-fit:contain }
 .doc-code>div { min-width:0 }

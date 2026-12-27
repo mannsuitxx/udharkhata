@@ -25,7 +25,7 @@ const chrome = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 let browser, page;
 try {
   browser = await chromium.launch({executablePath: existsSync(chrome) ? chrome : undefined});
-  page = await browser.newPage({viewport:{width:390,height:844}, serviceWorkers:'block'});
+  page = await browser.newPage({viewport:{width:360,height:760}, serviceWorkers:'block'});
   page.setDefaultTimeout(7000);
   const errors = [];
   page.on('pageerror',e=>errors.push(e.message));
@@ -50,7 +50,16 @@ try {
   });
   await page.goto(origin);
   const click=label=>page.getByText(label,{exact:true}).filter({visible:true}).first().click();
+  const inspect = async name => {
+    await page.evaluate(() => document.fonts.ready);
+    if (process.env.SCREENSHOTS) await page.screenshot({path:'dist/'+name+'.png'});
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth), name);
+  };
+  await page.locator('.customer-book').waitFor();
+  await page.locator('.splash-backdrop').waitFor({state:'hidden'});
+  await inspect('home');
   await click('Test Customer');
+  await inspect('account');
   await click('Collect by QR');
   await page.getByText('Set up UPI').waitFor();
   await page.getByLabel('UPI ID',{exact:true}).fill('sample@bank');
@@ -60,6 +69,13 @@ try {
   await page.getByRole('dialog').locator('input').fill('100');
   const draft = new URL(await page.getByText('WhatsApp message',{exact:true}).getAttribute('href'));
   assert.equal(draft.searchParams.get('text'),'Please pay ₹100\nPayee · Example Store\nUPI ID · sample@bank');
+  await inspect('qr');
+  await click('Cancel');
+  await page.reload();
+  await click('Test Customer');
+  await click('Collect by QR');
+  await page.getByAltText('UPI QR code').waitFor();
+  await page.getByText('Example Store · sample@bank').waitFor();
   await click('Cancel');
   await click('Collection plan');
   await page.locator('[name=limit]').fill('1900');
@@ -68,6 +84,8 @@ try {
   await page.getByText(/Collection plan.*1,900/).waitFor();
   await click('Udhaar given');
   await click('₹500');
+  await inspect('entry');
+  assert.match(await page.locator('.balance-preview').innerText(), /2,300/);
   const prompt = page.waitForEvent('dialog');
   const save = page.getByRole('dialog').getByText('Save',{exact:true}).click();
   const warning = await prompt;
@@ -93,6 +111,7 @@ try {
   await verifyPdf('Receipt');
   await page.keyboard.press('Escape');
   await click('Hisaab / PDF');
+  await inspect('pdf');
   assert.match(await page.locator('.ledger-print').innerText(),/1,300/);
   await page.getByLabel('Include payment QR').check();
   const printQr = await page.locator('.doc-code img').getAttribute('src');
@@ -114,8 +133,103 @@ try {
   await page.locator('input[type=month]').fill('2026-12');
   await page.getByText('₹1,850',{exact:true}).first().waitFor();
   assert.match(await page.locator('body').innerText(),/2026-12-28/);
+  await inspect('desktop');
+  await click('Settings');
+  await page.locator('.preferences').first().waitFor();
+  await page.setViewportSize({width:360,height:760});
+  await inspect('settings');
+  await page.locator('.preferences summary').first().click();
+  await page.locator('#edit-shop-name').waitFor();
+  await click('Rush Mode');
+  await page.locator('#rush-customer').waitFor();
+  await inspect('rush');
+  const picker = page.locator('#rush-customer');
+  assert.equal(await picker.inputValue(),'');
+  await picker.selectOption({index:1});
+  await page.locator('.rush-view').getByText('₹100',{exact:true}).click();
+  assert.match(await page.locator('.balance-preview').innerText(), /1,450/);
+  await page.getByText('Save & Next',{exact:true}).dblclick();
+  await page.waitForFunction(()=>document.querySelector('#rush-customer')?.value==='');
+  assert.equal(await page.evaluate(async()=> (await import('/src/db/dexie.ts')).db.transactions.count()),4);
+  await click('Customers');
+  await page.locator('#customer-search').fill('0000');
+  await click('Test Customer');
+  await page.locator('.reminder-preview summary').click();
+  const message = await page.locator('.reminder-preview a[href*="wa.me"]').first().getAttribute('href');
+  assert.ok(!decodeURIComponent(message).includes('upi://'));
+  await page.locator('.reminder-preview summary').click();
+  await page.evaluate(async () => {
+    const {db}=await import('/src/db/dexie.ts');
+    const row = await db.transactions.toCollection().first();
+    await db.transactions.bulkPut(Array.from({length:90},(_,i)=>({...row,id:crypto.randomUUID(),
+      createdAt:i+100,deletedAt:null,type:'gave',amount:1,note:'Item '+i})));
+  });
+  await page.getByText('₹1,540',{exact:true}).first().waitFor();
+  await click('Hisaab / PDF');
+  await page.getByLabel('Include payment QR').check();
+  await page.locator('.doc-code img').waitFor();
+  const multi = getDocument({data:new Uint8Array(await page.pdf({format:'A4'})),useSystemFonts:true});
+  const doc = await multi.promise;
+  assert.ok(doc.numPages > 1);
+  const last = (await (await doc.getPage(doc.numPages)).getTextContent()).items.map(i=>i.str).join(' ');
+  assert.match(last,/1,540/);
+  assert.match(last,/sample@bank/);
+  await multi.destroy();
+  await page.keyboard.press('Escape');
+  await page.evaluate(async () => {
+    const {db}=await import('/src/db/dexie.ts');
+    const row = await db.transactions.toCollection().first();
+    await db.customers.update(row.customerId,{name:'VeryLongName'.repeat(8)});
+    await db.transactions.put({...row,id:crypto.randomUUID(),type:'received',amount:999999999,deletedAt:null});
+  });
+  await page.locator('.account-view h2').filter({hasText:'VeryLongName'}).waitFor();
+  await page.locator('.account-view .market-card').getByText('Advance',{exact:true}).waitFor();
+  assert.equal(await page.locator('.account-view').getByText('Collect by QR').count(),0);
+  await inspect('advance');
+  // Exercise real IndexedDB with an in-memory replacement for PostgREST.
+  const payees = await page.evaluate(async () => {
+    const {db}=await import('/src/db/dexie.ts');
+    const {syncShopPayee,saveShopPayee}=await import('/src/db/payees.ts');
+    const settings=()=>db.settings.get('default');
+    const shopId=(await settings()).activeShopId;
+    const record=()=>db.settings.get('default').then(s=>s.upiPayee?.id ?? null);
+    let row;
+    const client={from:()=>({
+      upsert:async (value,options)=>{
+        if (!options.ignoreDuplicates || !row) row=value;
+        return {error:null};
+      },
+      select:()=>({eq:()=>({maybeSingle:async()=>({data:row,error:null})})})
+    })};
+    const sync=()=>syncShopPayee(client,shopId);
+    const legacy=async()=>db.settings.update('default',{payeeSync:undefined,upiPayee:{shopId,id:'old@bank',name:'Old'}});
+    await sync();
+    const result=[row.upi_id];
+    await db.settings.update('default',{upiPayee:undefined,payeeSync:undefined});
+    await sync();
+    result.push(await record());
+    await legacy();
+    await sync();
+    result.push(await record());
+    await saveShopPayee(shopId);
+    await sync();
+    await legacy();
+    await sync();
+    result.push(await record());
+    row=undefined;
+    await legacy();
+    await sync();
+    result.push(row.upi_id);
+    await saveShopPayee(shopId,{shopId,id:'new@bank',name:'New'});
+    await sync();
+    result.push(row.upi_id);
+    await syncShopPayee(client,crypto.randomUUID());
+    result.push(await record());
+    return result;
+  });
+  assert.deepEqual(payees,['sample@bank','sample@bank','sample@bank',null,'old@bank','new@bank','new@bank']);
   assert.deepEqual(errors,[]);
-  console.log('Offline Chromium smoke passed: settings, planner, QR, partial payment, receipt, statement, recovery, monthly report');
+  console.log('Offline Chromium smoke passed: settings, planner, QR, partial payment, receipt, statement, recovery, monthly report, duplicate tap, Rush reset, multi-page PDF, advance and long name');
 } catch (e) {
   console.error(e.message, await page?.locator('body').innerText({timeout:500}).catch(()=>'')); process.exitCode=1;
 } finally {await browser?.close(); await server.close();}

@@ -175,7 +175,7 @@ export function SettingsPage({
   };
 
   return (
-    <div className="space-y-4 pb-28">
+    <div className="settings-view space-y-2 pb-28">
       <h2 className="px-1 text-lg font-extrabold">{t('settings.title')}</h2>
 
       {feedback && (
@@ -191,6 +191,7 @@ export function SettingsPage({
         </div>
       )}
 
+      <details className="preferences"><summary>{t('settings.shopProfile')}</summary>
       {/* Shop Profile */}
       <section
         className="rounded-2xl p-4 shadow-xs"
@@ -245,6 +246,8 @@ export function SettingsPage({
         </form>
       </section>
 
+      </details>
+      <details className="preferences"><summary>{t('ledger.setup')}</summary>
       <section className="space-y-3 rounded-2xl p-4" style={{ background: 'var(--bg-card)' }}>
         <PayeeForm shopId={shop.id} payee={settings.upiPayee?.shopId === shop.id ? settings.upiPayee : undefined} save={onPayeeChange} />
         <label htmlFor="shop-qr" className="block font-bold">{t('collection.setup')}</label>
@@ -277,6 +280,7 @@ export function SettingsPage({
         )}
       </section>
 
+      </details>
       {/* Cloud Sync */}
       <section
         className="flex items-center justify-between gap-3 rounded-2xl p-4 shadow-xs"
@@ -311,6 +315,7 @@ export function SettingsPage({
         </button>
       </section>
 
+      <details className="preferences"><summary>{t('settings.language')} · {t('settings.appearance')}</summary>
       {/* Language */}
       <section
         className="rounded-2xl p-4 shadow-xs"
@@ -380,6 +385,8 @@ export function SettingsPage({
         </button>
       </section>
 
+      </details>
+      <details className="preferences"><summary>{t('tts.title')}</summary>
       {/* Spoken Replies (TTS) */}
       <section
         className="space-y-3.5 rounded-2xl p-4 shadow-xs"
@@ -525,6 +532,8 @@ export function SettingsPage({
         )}
       </section>
 
+      </details>
+      <details className="preferences"><summary>{t('settings.overdueThreshold')}</summary>
       {/* Overdue Alert Threshold */}
       <section
         className="rounded-2xl p-4 shadow-xs"
@@ -557,6 +566,8 @@ export function SettingsPage({
         </div>
       </section>
 
+      </details>
+      <details className="preferences"><summary>{t('settings.security')}</summary>
       {nativeAndroid && settings.pinHash && <label className="flex min-h-14 items-center justify-between rounded-xl p-4 font-bold" style={{ background: 'var(--bg-card)' }}>
         {t('tools.bio')}
         <input type="checkbox" checked={!!settings.biometric} className="size-6" onChange={async e => {
@@ -607,6 +618,8 @@ export function SettingsPage({
         </div>
       </section>
 
+      </details>
+      <details className="preferences"><summary>{t('settings.backup')}</summary>
       {/* Backup & Restore */}
       <section
         className="space-y-2.5 rounded-2xl p-4 shadow-xs"
@@ -665,6 +678,7 @@ export function SettingsPage({
       </section>
 
 
+      </details>
       {/* Sign Out */}
       <section
         className="rounded-2xl p-4 shadow-xs"

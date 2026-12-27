@@ -60,6 +60,7 @@ export interface AppSettings {
   activeShopId: string | null;
   activeOwnerId: string | null;
   biometric?: boolean;
+  payeeSync?: { shopId: string; pending: boolean; revision: string };
   upiPayee?: { shopId: string; id: string; name: string };
   upiQr?: { shopId: string; image: string };
   pullCursors?: { shopId: string; customers: string | null; transactions: string | null };

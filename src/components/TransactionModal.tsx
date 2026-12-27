@@ -1,3 +1,4 @@
+import { BalancePreview } from './BalancePreview';
 import { PaymentCode, PayeeForm } from './Upi';
 import type { AppSettings } from '../types/ledger';
 import { creditWarning } from '../utils/collections';
@@ -60,7 +61,7 @@ export function TransactionModal({
   const [saving, setSaving] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
-  const defaultCustomer = fixedCustomerId ?? customers[0]?.id ?? '';
+  const defaultCustomer = fixedCustomerId ?? '';
   const defaultDue = directQr ? summaries.find(s => s.customer.id === defaultCustomer)?.pending ?? 0 : 0;
   useEffect(() => {
     setCollecting(directQr);
@@ -147,7 +148,7 @@ export function TransactionModal({
     return (
       <div className="fixed inset-0 z-[100] grid place-items-center bg-black/50 p-4">
         <section role="dialog" aria-modal="true" aria-label={t('collection.setup')}
-          className="max-h-[94dvh] w-full max-w-md space-y-3 overflow-auto rounded-3xl p-4 text-center"
+          className="collect-sheet max-h-[94dvh] w-full max-w-md space-y-3 overflow-auto rounded-3xl p-4 text-center"
           style={{ background: 'var(--bg-card)', color: 'var(--text-main)' }}>
           <div className="flex items-center justify-between gap-2 text-left">
             <div className="min-w-0">
@@ -207,7 +208,7 @@ export function TransactionModal({
         aria-labelledby="tx-modal-title"
       >
         <div
-          className="max-h-[95vh] w-full max-w-lg overflow-y-auto rounded-t-3xl p-4 shadow-2xl sm:rounded-3xl sm:p-5"
+          className="entry-sheet max-h-[96dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl p-4 shadow-2xl sm:rounded-3xl sm:p-5"
           style={{
             backgroundColor: 'var(--bg-card)',
             color: 'var(--text-main)'
@@ -332,15 +333,18 @@ export function TransactionModal({
                   color: 'var(--text-main)'
                 }}
               >
+                <option value="">{t('customers.selectCustomer')}</option>
                 {customers.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.name}
+                    {c.name}{c.phone && ' · ' + c.phone.slice(-4)}
                   </option>
                 ))}
               </select>
             </div>
           )}
 
+          {summary && <div className="mb-2 truncate text-base font-bold">{summary.customer.name} {summary.customer.phone && ' · ' + summary.customer.phone.slice(-4)}</div>}
+          <BalancePreview due={summary?.pending} type={type} amount={Number(amountStr)} previous={editingTransaction ?? undefined} />
           {/* Large Amount Display */}
           <div
             className="mb-3 flex items-center justify-between rounded-2xl border px-4 py-3"
@@ -380,7 +384,8 @@ export function TransactionModal({
             </p>
           )}
 
-          {/* Date & Optional Note */}
+          <details className="entry-options" open={!!editingTransaction}>
+            <summary>{t('transaction.date')} · {date} · {t('transaction.note')}{note && ' ✓'}</summary>
           <div className="mb-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             <div>
               <label htmlFor="tx-date" className="mb-1 block text-xs font-bold" style={{ color: 'var(--text-muted)' }}>
@@ -420,20 +425,21 @@ export function TransactionModal({
             </div>
           </div>
 
+          </details>
           {!editingTransaction && (
-            <div className="mb-2 flex flex-wrap gap-2">
+            <div className="mb-2 grid grid-cols-4 gap-2">
               {[50, 100, 200, 500].map(value => (
                 <button key={value} type="button" className="min-h-12 flex-1 rounded-xl border font-bold"
                   onClick={() => setAmountStr(String(value))}>₹{value}</button>
               ))}
               {type === 'received' && due > 0 && (
-                <button type="button" className="min-h-12 w-full rounded-xl border font-bold"
+                <button type="button" className="min-h-12 col-span-2 rounded-xl border px-1 text-sm font-bold"
                   onClick={() => setAmountStr(String(due))}>
                   {t('collection.full')} · {formatINR(due)}
                 </button>
               )}
-              {type === 'received' && summary && (
-                <button type="button" className="min-h-12 w-full rounded-xl border font-bold disabled:opacity-50"
+              {type === 'received' && summary && due > 0 && (
+                <button type="button" className="min-h-12 col-span-2 rounded-xl border px-1 text-sm font-bold disabled:opacity-50"
                   disabled={saving} onClick={() => setCollecting(true)}>
                   {t('collection.collect')} {amountStr && '· ' + amount}
                 </button>
@@ -463,9 +469,9 @@ export function TransactionModal({
           {/* Save Button */}
           <button
             type="button"
-            disabled={saving}
+            disabled={saving || !customerId || !(Number(amountStr) > 0)}
             onClick={handleSave}
-            className="min-h-14 w-full rounded-2xl text-lg font-extrabold shadow-md transition active:scale-98 disabled:opacity-60"
+            className="entry-save min-h-14 w-full rounded-2xl text-lg font-extrabold shadow-md transition active:scale-98 disabled:opacity-60"
             style={{
               backgroundColor: 'var(--primary)',
               color: 'var(--primary-text)'
