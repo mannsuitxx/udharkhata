@@ -10,131 +10,235 @@
       }
       body {
         margin: 0;
-        background: #f1f7f5;
-        font: 17px/1.45 system-ui;
-        color: #153230;
+        background: linear-gradient(#064f4c 0, #08665e 168px, #eff6f4 169px);
+        min-height: 100dvh;
+        color: #163735;
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+      }
+      header,
+      main {
+        max-width: 470px;
+        margin: auto;
+        padding: 14px 16px;
       }
       header {
-        background: #075955;
-        color: white;
-        padding: 16px;
         display: flex;
         align-items: center;
         justify-content: space-between;
+        color: white;
+        padding-bottom: 0;
       }
       header b:before {
         content: '₹';
-        background: #ffb126;
-        color: #153230;
+        background: #ffb735;
+        color: #13372e;
         padding: 4px 9px;
-        border-radius: 9px;
         margin-right: 8px;
+        border-radius: 10px;
       }
-      main {
-        max-width: 460px;
-        margin: auto;
-        padding: 18px;
+      header select {
+        background: #ffffff15;
+        color: white;
+        border: 1px solid #ffffff63;
+        font-size: 15px;
+        min-height: 44px;
+        padding: 6px 10px;
+      }
+      option {
+        color: #113330;
+        background: white;
+      }
+      h1 {
+        color: white;
+        font-size: clamp(23px, 6vw, 30px);
+        line-height: 1.25;
+        margin: 4px 0 18px;
+        overflow-wrap: anywhere;
+      }
+      #purpose {
+        font-size: 14px;
+        color: #bcf1e4;
+        font-weight: 600;
       }
       section,
       form {
         background: white;
-        border-radius: 22px;
-        padding: 18px;
-        box-shadow: 0 3px 14px #00453d0b;
+        padding: clamp(14px, 4.6vw, 22px);
+        border-radius: 23px;
+        box-shadow: 0 6px 24px #083b3510;
       }
-      h1 {
-        font-size: 26px;
-        line-height: 1.2;
-        overflow-wrap: anywhere;
-        margin: 12px 0 22px;
+      fieldset {
+        margin: 0;
+        padding: 0;
+        min-width: 0;
+        border: 0;
+      }
+      label {
+        font-size: 15px;
+        font-weight: 620;
       }
       button,
       input,
       select {
         font: inherit;
-        border: 1px solid #b7d0cb;
-        border-radius: 12px;
-        padding: 12px;
+        min-height: 48px;
+        border-radius: 13px;
+        padding: 10px 12px;
+        border: 1px solid #c5d9d4;
         color: inherit;
         background: white;
-        min-height: 48px;
-      }
-      select {
-        color: #143c36;
-        padding: 6px;
-      }
-      input {
-        display: block;
-        width: 100%;
-        margin: 6px 0 14px;
       }
       button {
+        font-weight: 700;
+        color: #056559;
         cursor: pointer;
-        font-weight: 650;
-        color: #075955;
       }
       button:disabled {
         opacity: 0.5;
       }
-      button:focus-visible,
-      input:focus {
-        outline: 3px solid #eda53b;
+      :focus-visible {
+        outline: 3px solid #f0ab38;
+        outline-offset: 2px;
       }
-      button.primary,
-      [aria-pressed='true'] {
-        background: #076962;
-        color: white;
-        border: 0;
-      }
-      .primary {
+      input {
+        display: block;
         width: 100%;
-        margin-top: 10px;
+        margin: 5px 0 12px;
+        font-size: 17px;
+        font-weight: 480;
       }
       nav {
         display: flex;
-        gap: 6px;
-        margin: 8px 0;
+        gap: 8px;
+        margin: 9px 0;
       }
       nav button {
+        background: #edf9f5;
         flex: 1;
+        font-size: 19px;
+        border-color: #aadacf;
       }
-      #amount {
-        font-weight: bold;
-        font-size: 28px;
+      nav button[aria-pressed='true'],
+      .primary {
+        background: #076960;
+        color: white;
+        border-color: #076960;
       }
-      small,
-      footer {
-        color: #516864;
-        display: block;
-        margin-top: 14px;
-        text-align: center;
-      }
-      #who {
+      #who:not([hidden]) {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        justify-content: space-between;
+        padding-bottom: 11px;
+        margin-bottom: 14px;
+        border-bottom: 1px solid #d7e7e2;
         overflow-wrap: anywhere;
       }
       #who button {
+        white-space: nowrap;
+        padding: 6px;
         border: 0;
+        font-size: 14px;
         text-decoration: underline;
       }
-      #msg {
-        color: #973c14;
-        font-weight: 600;
+      .money {
+        display: flex;
+        align-items: center;
+        font-size: 29px;
+        font-weight: 650;
+        gap: 6px;
+        border: 1px solid #bbd2cc;
+        padding: 0 14px;
+        border-radius: 14px;
+        margin-bottom: 12px;
       }
-      #status {
+      .money:focus-within {
+        outline: 3px solid #f0ab38;
+      }
+      #amount {
+        min-width: 0;
+        margin: 0;
+        font: inherit;
+        border: 0;
+        outline: none;
+        padding: 8px 2px;
+      }
+      .primary {
+        width: 100%;
+        font-size: 18px;
+        min-height: 54px;
+      }
+      small,
+      footer {
+        color: #506862;
         text-align: center;
-      }
-      #value {
-        font-size: 34px;
-        color: #00665c;
+        display: block;
+        margin: 12px auto 0;
       }
       footer {
         font-size: 12px;
+        margin-top: 21px;
       }
-      fieldset {
-        border: 0;
-        padding: 0;
-        margin: 0;
-        min-width: 0;
+      #msg:not(:empty) {
+        background: #fff4d9;
+        color: #764509;
+        border-radius: 14px;
+        padding: 14px;
+        font-weight: 600;
+      }
+      #retry {
+        width: 100%;
+      }
+      #status {
+        text-align: center;
+        padding-block: 32px;
+      }
+      #status h2 {
+        font-size: 21px;
+        margin: 6px 0;
+      }
+      #value {
+        display: block;
+        font-size: 40px;
+        line-height: 1.25;
+        letter-spacing: -1px;
+      }
+      #symbol {
+        display: grid;
+        place-items: center;
+        width: 60px;
+        height: 60px;
+        border-radius: 50%;
+        margin: 0 auto 14px;
+        font-size: 32px;
+        background: #fff1d2;
+        color: #915300;
+      }
+      [data-state='approved'] #symbol {
+        background: #daf6ec;
+        color: #046855;
+      }
+      [data-state='rejected'] #symbol,
+      [data-state='expired'] #symbol {
+        background: #ffe8e0;
+        color: #9c381a;
+      }
+      #another {
+        margin-top: 18px;
+        width: 100%;
+      }
+      @media (max-height: 700px) {
+        main {
+          padding-top: 8px;
+        }
+        input {
+          margin-bottom: 8px;
+        }
+        h1 {
+          margin-bottom: 12px;
+        }
       }
     </style>
   </head>
@@ -148,6 +252,7 @@
       </select>
     </header>
     <main>
+      <div id="purpose"></div>
       <h1 id="shop">Counter QR</h1>
       <form hidden>
         <fieldset>
@@ -163,7 +268,7 @@
                 required
                 autocomplete="tel-national"
                 pattern="[6-9][0-9]{9}"
-                maxlength="10"
+                maxlength="18"
                 placeholder="9876543210"
             /></label>
           </div>
@@ -173,21 +278,24 @@
             <button type="button">₹10</button><button type="button">₹20</button
             ><button type="button">₹50</button>
           </nav>
-          <input
-            id="amount"
-            required
-            type="number"
-            inputmode="numeric"
-            min="1"
-            step="1"
-            placeholder="₹"
-          />
+          <div class="money">
+            <span aria-hidden="true">₹</span
+            ><input
+              id="amount"
+              required
+              type="number"
+              inputmode="numeric"
+              min="1"
+              step="1"
+              placeholder="0"
+            />
+          </div>
           <label><span data-i="4"></span><input id="item" maxlength="100" /></label>
           <button class="primary" data-i="5"></button><small data-i="6"></small>
         </fieldset>
       </form>
       <section hidden id="status" aria-live="polite">
-        <strong id="value"></strong>
+        <span id="symbol" aria-hidden="true"></span><strong id="value"></strong>
         <h2></h2>
         <p></p>
         <button id="another" data-i="11"></button>

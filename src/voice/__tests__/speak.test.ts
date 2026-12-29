@@ -200,3 +200,39 @@ describe('speakWithVoiceSelection', () => {
     }
   });
 });
+
+it('rebuilds a Gujarati received message for a local voice after native speech fails', async () => {
+  class Utterance {
+    lang = '';
+    onerror?: (e: { error: string }) => void;
+    constructor(readonly text: string) {}
+  }
+  const calls: Utterance[] = [];
+  const synth = {
+    getVoices: () => [
+      { lang: 'gu-IN', name: 'Gujarati', localService: false },
+      { lang: 'en-IN', name: 'English', localService: true }
+    ],
+    speak: (u: Utterance) => calls.push(u)
+  };
+  vi.stubGlobal('window', { speechSynthesis: synth });
+  vi.stubGlobal('SpeechSynthesisUtterance', Utterance);
+  const warning = vi.spyOn(console,'warn').mockImplementation(() => {});
+  try {
+    const onError = vi.fn();
+    await speakWithVoiceSelection('gu', sel => buildSpokenConfirmationText({
+      type: 'received', amount: 40, customerName: 'રમેશ', updatedPending: 0,
+      includeBalance: false, t: i18nInstance.getFixedT('gu'),
+      usePhoneticFallback: sel.tier === 'fallback'
+    }), { onError });
+    expect(calls[0].text).toContain('મળ્યા');
+    calls[0].onerror?.({ error: 'network' });
+    expect(calls[1].lang).toBe('en-IN');
+    expect(calls[1].text).toContain('40 rupiyaa malyaa');
+    calls[1].onerror?.({ error: 'audio-busy' });
+    expect(onError).toHaveBeenCalledOnce();
+  } finally {
+    warning.mockRestore();
+    vi.unstubAllGlobals();
+  }
+});

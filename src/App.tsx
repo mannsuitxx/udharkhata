@@ -482,7 +482,7 @@ export function App() {
       const ttsEnabled = settings.ttsEnabled ?? true;
       const ttsVolume = settings.ttsVolume ?? 1;
       if (!ttsEnabled || ttsVolume <= 0 || !isSpeechSynthesisSupported()) {
-        return Promise.resolve();
+        return ttsEnabled && ttsVolume>0 ? playEntryChime() : Promise.resolve();
       }
 
       const lang = (i18n.language || settings.language || 'gu') as AppLanguage;
@@ -494,7 +494,12 @@ export function App() {
           window.clearTimeout(fallbackTimer);
           resolve();
         };
-        const fallbackTimer = window.setTimeout(finish, 15000);
+        const chime = () => {
+          if (finished) return;
+          finish();
+          void playEntryChime();
+        };
+        const fallbackTimer = window.setTimeout(chime, 15000);
 
         void speakWithVoiceSelection(
           lang,
@@ -515,10 +520,8 @@ export function App() {
           {
             rate: settings.ttsRate ?? 0.9,
             volume: ttsVolume,
-            onEnd: () => {
-              void playEntryChime().finally(finish);
-            },
-            onError: finish
+            onEnd: chime,
+            onError: chime
           }
         );
       });
@@ -637,7 +640,7 @@ export function App() {
         />
 
         <main key={shop.id} className="ledger-main min-w-0 flex-1 px-3 pt-2.5 md:px-5 md:pt-4">
-          <Counter key={shop.id} shop={shop} summaries={summaries} sync={runSync} settings={activeTab==='settings'}/>
+          <Counter rush={activeTab==='rush'} key={shop.id} shop={shop} summaries={summaries} sync={runSync} settings={activeTab==='settings'}/>
           {saveToast && (activeTab === 'customers' || activeTab === 'rush') && (
             <div
               role="status"
@@ -689,8 +692,13 @@ export function App() {
                     ...data
                   });
                   scheduleSync();
-                  void playEntryChime();
-                  showToastWithUndo(t('transaction.rushSaved'), { kind: 'create', tx: created });
+                  const saved = summaries.find(s => s.customer.id === data.customerId);
+                  if (saved && data.type === 'received' && settings.ttsEnabled !== false && (settings.ttsVolume ?? 1) > 0) {
+                    void announceNewTransaction(saved.customer.name, data.type, data.amount, saved.pending, { kind: 'create', tx: created });
+                  } else {
+                    void playEntryChime();
+                    showToastWithUndo(t('transaction.rushSaved'), { kind: 'create', tx: created });
+                  }
                 }}
               />
             </div>
@@ -929,7 +937,7 @@ export function App() {
               ...data
             });
             const undo: UndoableAction = { kind: 'create', tx: created };
-            if (activeTab === 'rush') {
+            if (activeTab === 'rush' && (data.type !== 'received' || !custSummary || settings.ttsEnabled === false || (settings.ttsVolume ?? 1) <= 0)) {
               void playEntryChime();
               showToastWithUndo(t('transaction.rushSaved'), undo);
             } else if (custSummary) {

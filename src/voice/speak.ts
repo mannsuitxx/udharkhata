@@ -157,13 +157,15 @@ function dispatchUtterance(
   voices: SpeechSynthesisVoice[],
   rate: number,
   volume: number,
-  options: Pick<SpeakOptions, 'onError' | 'onEnd'> = {}
+  options: Pick<SpeakOptions, 'onError' | 'onEnd'> = {},
+  rebuild?: (selection:VoiceSelection)=>string
 ): VoiceMatchTier {
   const synth = window.speechSynthesis;
   const selection = selectVoiceForLanguage(langCode, voices);
 
   const speakWith = (voice: SpeechSynthesisVoice | null, lang: string, allowRetry: boolean) => {
-    const utterance = new SpeechSynthesisUtterance(text);
+    const spoken=!allowRetry && rebuild && voice ? rebuild(selectVoiceForLanguage(langCode,[voice])) : text;
+    const utterance = new SpeechSynthesisUtterance(spoken);
     utterance.lang = lang;
     if (voice) {
       utterance.voice = voice;
@@ -174,8 +176,8 @@ function dispatchUtterance(
     utterance.onerror = (ev) => {
       console.warn('[TTS] SpeechSynthesis error:', ev.error, { lang, voice: voice?.name });
       // If a remote/selected voice fails, retry once with default OS voice
-      if (allowRetry) {
-        const localFallback = voices.find((v) => v.localService) ?? null;
+      if (allowRetry && !['canceled','interrupted'].includes(ev.error)) {
+        const localFallback = selectVoiceForLanguage(langCode, voices.filter(v => v.localService && v !== voice)).voice;
         if (localFallback && localFallback !== voice) {
           speakWith(localFallback, localFallback.lang, false);
           return;
@@ -230,7 +232,7 @@ export function speakWithVoiceSelection(
       const sel = selectVoiceForLanguage(langCode, loaded);
       const text = buildText(sel);
       if (!text.trim()) return Promise.resolve('none');
-      const tier = dispatchUtterance(text, langCode, loaded, rate, volume, options);
+      const tier = dispatchUtterance(text, langCode, loaded, rate, volume, options, buildText);
       return Promise.resolve(tier);
     }
 
@@ -239,14 +241,16 @@ export function speakWithVoiceSelection(
         const sel = selectVoiceForLanguage(langCode, voices);
         const text = buildText(sel);
         if (!text.trim()) return 'none';
-        return dispatchUtterance(text, langCode, voices, rate, volume, options);
+        return dispatchUtterance(text, langCode, voices, rate, volume, options, buildText);
       } catch (err) {
         console.warn('[TTS] Speech failed:', err);
+        options.onError?.('synthesis-failed');
         return 'none';
       }
     });
   } catch (err) {
     console.warn('[TTS] Speech failed:', err);
+        options.onError?.('synthesis-failed');
     return Promise.resolve('none');
   }
 }

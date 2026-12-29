@@ -162,3 +162,190 @@
     width: 65%;
   }
 }
+
+.cq-rush {
+  border-radius: 18px;
+  margin-bottom: 14px;
+  background: var(--bg-card);
+  border: 1px solid #518b832e;
+  overflow: hidden;
+}
+.cq-rush > .cq-open {
+  border-radius: 0;
+  margin: 0;
+  min-height: 50px;
+}
+.cq-rush > .cq-line {
+  padding: 4px 12px;
+  color: var(--text-main);
+  gap: 0;
+}
+.cq-rush > .cq-line p {
+  flex: 1;
+  font-weight: 650;
+}
+.cq-stack {
+  max-height: clamp(235px, 42dvh, 430px);
+  overflow: auto;
+  scroll-padding: 12px;
+  scrollbar-width: thin;
+}
+.cq-stack article {
+  margin: 0;
+  border: 0;
+  border-bottom: 1px solid #729c942e;
+  border-radius: 0;
+}
+.cq-stack .cq-line strong,
+.cq article > .cq-line strong {
+  min-width: 0;
+  flex: 1;
+  font-size: 18px;
+  line-height: 1.3;
+}
+.cq article > .cq-line b {
+  color: var(--paid);
+  font-size: 23px;
+  font-variant-numeric: tabular-nums;
+}
+.cq article p {
+  margin: 5px 0;
+  font-size: 15px;
+}
+.cq article p:first-of-type {
+  opacity: 0.78;
+  font-variant-numeric: tabular-nums;
+}
+.cq article mark {
+  background: #fff0cf;
+  color: #764606;
+  padding: 7px 10px;
+  border-radius: 9px;
+  font-size: 14px;
+}
+.cq-actions {
+  margin-top: 12px;
+  gap: 5px;
+}
+.cq-actions button {
+  flex: 1;
+  padding: 10px 7px;
+  font-size: 15px;
+}
+.cq-actions button:first-child {
+  flex: 2;
+  background: #06675d;
+  color: white;
+}
+.cq-actions button:last-child {
+  color: #b03027;
+  background: #fff3f1;
+  border-color: #fecfc8;
+}
+.cq-picker {
+  margin: 14px 0;
+  padding-top: 12px;
+  border-top: 1px solid #729c9440;
+}
+.cq-picker button {
+  display: grid;
+  text-align: left;
+  justify-content: stretch;
+  gap: 2px;
+  width: 100%;
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+}
+.cq-picker span,
+.cq-picker small {
+  font-weight: 450;
+  font-size: 14px;
+}
+.cq-picker small {
+  font-weight: 700;
+}
+.cq-rush .cq-foot {
+  padding: 8px 12px;
+  background: var(--bg-card);
+  box-shadow: 0 -3px 10px #123f3610;
+}
+.cq dialog nav {
+  background: var(--bg-card);
+  border-radius: 14px;
+  padding: 4px;
+  gap: 0;
+}
+.cq dialog nav button {
+  border: 0;
+  padding-inline: 5px;
+  font-size: clamp(12px, 3.75vw, 15px);
+}
+.cq dialog > div:first-child h2 {
+  font-size: 24px;
+  letter-spacing: -0.5px;
+}
+.cq dialog form > label,
+.cq-picker label {
+  font-weight: 600;
+}
+.cq :is(button, input, select):focus-visible {
+  outline: 3px solid #e5a02a;
+  outline-offset: 2px;
+}
+.cq button:active:not(:disabled) {
+  filter: brightness(0.93);
+}
+.cq-rush .cq-stack:has(form) {
+  max-height: 65dvh;
+}
+.cq-rush fieldset {
+  padding: 0;
+  border: 0;
+}
+.cq-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 12px;
+}
+.cq-fields label {
+  min-width: 0;
+  margin-block: 4px;
+}
+.cq-confirm {
+  position: sticky;
+  bottom: 0;
+  background: var(--bg-card);
+  padding-block: 8px;
+}
+.cq-confirm .cq-main {
+  flex: 1;
+}
+.cq-picker:has([aria-pressed='true']) {
+  margin-block: 6px;
+  padding-top: 0;
+  border: 0;
+}
+.cq-rush .cq-stack:has(form) {
+  max-height: min(65dvh, 540px);
+}
+.cq .cq-direct {
+  width: 100%;
+  margin: 6px 0;
+  font-size: 16px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.cq-direct + .cq-actions button:first-child {
+  color: var(--text-main);
+  background: var(--bg-card);
+}
+.cq .cq-open,
+.cq .cq-actions button,
+.cq .cq-foot button {
+  white-space: normal;
+  line-height: 1.45;
+}
+.cq dialog nav button {
+  min-width: 0;
+  line-height: 1.45;
+}

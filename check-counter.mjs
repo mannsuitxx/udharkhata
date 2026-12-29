@@ -204,7 +204,13 @@ async function browserFlow({ base, serverCall, id, owner, inbox, count }) {
     const {syncWithCloud}=await import('/src/db/syncEngine.ts');
     window.ledger=db;
     await db.shops.put({id:'${id}',ownerId:'${owner}',syncStatus:'synced',updatedAt:1});
-    createRoot(document.querySelector('#root')).render(React.createElement(Counter,{summaries:[],settings:true,shop:{shopName:'Shop',id:'${id}',ownerId:'${owner}'},sync:async()=>(await syncWithCloud('${id}')).status==='synced'}))
+    localStorage.setItem('udhaar_khata_lang','en');window.locale=(await import('/src/i18n/index.ts')).default;
+    const {RushModePage}=await import('/src/pages/RushModePage.tsx');
+    const root=createRoot(document.querySelector('#root'));
+    window.renderOwner=async rush=>{
+    const customers=await db.customers.toArray();
+    const summaries=customers.map(customer=>({customer,pending:0}));
+    root.render(React.createElement(React.Fragment,null,React.createElement(Counter,{summaries,rush,settings:!rush,shop:{shopName:'Shop',id:'${id}',ownerId:'${owner}'},sync:async()=>(await syncWithCloud('${id}')).status==='synced'}),rush&&React.createElement(RushModePage,{summaries,customers,newCustomerId:null}))) }; await window.renderOwner(false);
    </script>`,
         });
       return r.continue();
@@ -212,8 +218,27 @@ async function browserFlow({ base, serverCall, id, owner, inbox, count }) {
     const main = await ctx.newPage();
     main.on('pageerror', (e) => console.error('Owner', e.message));
     main.on('dialog', (d) => d.accept());
+    await main.addInitScript(() => {
+      window.tones = [];
+      const start = OscillatorNode.prototype.start;
+      OscillatorNode.prototype.start = function (...args) {
+        window.tones.push({ hz: this.frequency.value, state: this.context.state });
+        return start.apply(this, args);
+      };
+    });
     await main.goto(url);
     await main.locator('.cq-open').first().click();
+    for (const [lang, label] of [
+      ['hi', 'विनतियाँ स्वीकार करें'],
+      ['mr', 'विनंत्या स्वीकारा'],
+      ['gu', 'વિનંતીઓ સ્વીકારો'],
+    ]) {
+      await main.evaluate((lang) => window.locale.changeLanguage(lang), lang);
+      await main.getByLabel(label).waitFor();
+    }
+    await main.getByText('અવાજ તપાસો').click();
+    await main.waitForFunction(() => window.tones.length === 2);
+    await main.evaluate(() => window.locale.changeLanguage('en'));
     await main.getByLabel('Accept requests').check();
     await main.getByText('Save settings', { exact: true }).click();
     await main.getByText('Settings saved', { exact: true }).waitFor();
@@ -238,7 +263,7 @@ async function browserFlow({ base, serverCall, id, owner, inbox, count }) {
     guest.setDefaultTimeout(12000);
     guest.on('pageerror', (e) => console.error('Customer', e.message));
     await guest.goto(qr);
-    await guest.locator('#name').fill('Test guest');
+    await guest.locator('#name').fill('રમેશ Patel');
     await guest.locator('#phone').fill('9765432100');
     for (const lang of ['gu', 'hi', 'en']) {
       await guest.selectOption('#lang', lang);
@@ -246,6 +271,8 @@ async function browserFlow({ base, serverCall, id, owner, inbox, count }) {
       assert.ok(await guest.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     }
     await guest.getByText('₹20', { exact: true }).click();
+    if (process.env.SCREENSHOTS)
+      await guest.screenshot({ path: 'supabase/.temp/guest-counter.png' });
     await guest.context().setOffline(true);
     await guest.locator('.primary').click();
     await guest.getByText(/NOT sent/).waitFor();
@@ -284,14 +311,14 @@ async function browserFlow({ base, serverCall, id, owner, inbox, count }) {
     await guest.getByText('Waiting for approval').waitFor();
     assert.equal((await inbox()).length, 1);
     console.log('Lost response recovered without duplicate');
-    await main.getByLabel('Select Test guest').check();
+    await main.getByLabel('Select રમેશ Patel').check();
     await main.getByText(/Approve selected/).click();
     await guest.getByText('Approved', { exact: true }).waitFor();
     assert.equal(await count(), 6);
     await main.waitForFunction(async () => (await window.ledger.transactions.count()) === 6);
     assert.equal(
       await main.evaluate(async () => {
-        const c = await window.ledger.customers.where('name').equals('Test guest').first();
+        const c = await window.ledger.customers.where('name').equals('રમેશ Patel').first();
         const tx = await window.ledger.transactions.where('customerId').equals(c.id).toArray();
         return tx.reduce((s, t) => s + (t.type === 'gave' ? t.amount : -t.amount), 0);
       }),
@@ -301,6 +328,62 @@ async function browserFlow({ base, serverCall, id, owner, inbox, count }) {
     await guest.locator('#another').click();
     await guest.getByText('Not you?').click();
     assert.equal(await guest.inputValue('#phone'), '');
+    await main.getByLabel('Close', { exact: true }).click();
+    await main.evaluate(() => window.renderOwner(true));
+    await main.fill('#rush-amount', '125');
+    await main.fill('#rush-customer', 'Ramesh Patel');
+    await main.locator('.rush-matches').getByText('રમેશ Patel').first().waitFor();
+    await main.evaluate(async () => {
+      await window.locale.changeLanguage('gu');
+      window.tones = [];
+    });
+    await guest.fill('#name', 'Ramesh पटेल');
+    await guest.fill('#phone', '+91 ૯૭૬૫૪ ૩૨૧૦૦');
+    assert.equal(await guest.inputValue('#phone'), '9765432100');
+    await guest.getByText('₹20', { exact: true }).click();
+    await guest.locator('.primary').click();
+    const direct = main.locator('.cq-direct');
+    await direct.filter({ hasText: 'જોડી મંજૂર કરો' }).waitFor();
+    assert.match(await direct.innerText(), /રમેશ Patel/);
+    assert.equal(await main.locator('dialog[open]').count(), 0);
+    assert.equal(await main.locator('.cq-rush input[type=checkbox]').count(), 0);
+    assert.deepEqual(await main.evaluate(() => window.tones.map((t) => t.hz)), [740, 990]);
+    assert.ok(await main.evaluate(() => window.tones.every((t) => t.state === 'running')));
+    await main.getByText(/બીજું ખાતું/).click();
+    await main
+      .locator('.cq-picker')
+      .getByText(/એક જ નંબર/)
+      .waitFor();
+    await main.getByText('રદ કરો', { exact: true }).click();
+    assert.ok(await main.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    if (process.env.SCREENSHOTS)
+      await main.screenshot({ path: 'supabase/.temp/owner-counter.png' });
+    await direct.click();
+    console.log('GU/HI/MR controls, live Gujarati alert tones and one-tap linking passed');
+    await guest.getByText('Approved', { exact: true }).waitFor();
+    await guest.locator('#another').click();
+    await guest.getByText('₹10', { exact: true }).click();
+    await guest.locator('.primary').click();
+    await main.locator('.cq-rush .cq-actions .cq-main').waitFor();
+    if (process.env.SCREENSHOTS) await main.screenshot({ path: 'supabase/.temp/rush-counter.png' });
+    await main.locator('.cq-rush .cq-actions .cq-main').click();
+    await guest.getByText('Approved', { exact: true }).waitFor();
+    await main.waitForFunction(async () => (await window.ledger.transactions.count()) === 8);
+    assert.equal(await main.locator('#rush-amount').inputValue(), '125');
+    assert.equal(await main.locator('#rush-customer').inputValue(), 'Ramesh Patel');
+    assert.equal(
+      await main.evaluate(async () => {
+        const saved = await window.ledger.customers.where('name').equals('રમેશ Patel').first();
+        return window.ledger.transactions.where('customerId').equals(saved.id).count();
+      }),
+      4,
+    );
+    console.log(
+      'Mixed name and phone linked to the saved khata, inline approval preserved Rush draft',
+    );
+    await main.evaluate(() => window.locale.changeLanguage('en'));
+    await main.evaluate(() => window.renderOwner(false));
+    await main.locator('.cq-open').first().click();
     await click('Settings');
     await click('Replace QR');
     await main.getByText(/QR replaced/).waitFor();

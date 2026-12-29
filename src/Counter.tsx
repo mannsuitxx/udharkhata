@@ -1,9 +1,13 @@
+import { useTranslation } from 'react-i18next';
+import { customerIndex, directMatch } from './utils/customerMatch';
+import { lazy, Suspense, useMemo } from 'react';
 import { useCallback, useEffect, useState, useRef } from 'react';
 import { Bell, QrCode, X } from 'lucide-react';
 import type { ShopProfile, CustomerSummary } from './types/ledger';
 import { supabase } from './lib/supabase';
 import './counter.css';
 type Args = Record<string, unknown>;
+const CounterPicker = lazy(() => import('./CounterPicker'));
 type Tab = 'Settings' | 'History' | 'Pending' | 'Devices';
 type Row = {
   id: string;
@@ -28,20 +32,12 @@ type Box = {
   daily?: { count: number; total: number };
 };
 type Device = { id: string; name: string; phone: string; last: string };
-const stamp = (s: string) =>
-  new Date(s).toLocaleString('en-IN', {
-    day: 'numeric',
-    month: 'short',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
 const total = (rows: Row[]) => rows.reduce((sum, r) => sum + r.amount, 0);
 async function call<T>(op: string, args: Args): Promise<T> {
-  if (!navigator.onLine || !supabase) throw Error('Connect to the internet to continue.');
+  if (!navigator.onLine || !supabase) throw Error('connect');
   const { data, error } = await supabase.rpc('counter_owner', { op, args });
-  if (error || !data) throw Error('Could not confirm. Refresh to check.');
-  if (data.blocked && !['inbox', 'usage', 'block'].includes(op))
-    throw Error('Counter QR disabled by admin.');
+  if (error || !data) throw Error('retry');
+  if (data.blocked && !['inbox', 'usage', 'block'].includes(op)) throw Error('blocked');
   return data;
 }
 type Usage = { total: number; approved: number; blocked: boolean };
@@ -103,12 +99,23 @@ export function Counter({
   summaries,
   sync,
   settings,
+  rush = false,
 }: {
+  rush?: boolean;
   shop: ShopProfile;
   summaries: CustomerSummary[];
   sync: () => Promise<boolean>;
   settings: boolean;
 }) {
+  const { t: tr, i18n } = useTranslation('translation', { keyPrefix: 'counter' });
+  const stamp = (v: string) =>
+    new Date(v).toLocaleString(i18n.language + '-IN', {
+      day: 'numeric',
+      month: 'short',
+      hour: 'numeric',
+      minute: '2-digit',
+    });
+  const [expanded, expand] = useState(true);
   const [tab, open] = useState<Tab>(),
     modal = useRef<HTMLDialogElement>(null);
   const [box, setBox] = useState<Box>({ rows: [] });
@@ -126,37 +133,61 @@ export function Counter({
     [query, search] = useState('');
   const [offset, page] = useState(0);
   const audio = useRef<AudioContext | null>(null);
-  const [sound, alerts] = useState(localStorage.getItem('counterSound' + shop.id) === 'yes');
+  const [sound, alerts] = useState(localStorage.getItem('counterSound' + shop.id) !== 'no');
   const prior = useRef<string[] | null>(null),
     sequence = useRef(0);
-  function enableSound() {
-    if (!audio.current && window.AudioContext) audio.current = new AudioContext();
-    void audio.current?.resume();
-  }
+  const [muted, setMuted] = useState(false);
+  const enableSound = useCallback((play = false) => {
+    try {
+      if (!audio.current || audio.current.state === 'closed') audio.current = new AudioContext();
+      const ctx = audio.current;
+      if (ctx.state !== 'running') {
+        void ctx
+          .resume()
+          .then(() => setMuted(ctx.state !== 'running'))
+          .catch(() => setMuted(true));
+      }
+      if (!play) return;
+      if (ctx.state !== 'running') setMuted(true);
+      else setMuted(false);
+      for (const [delay, hz] of [
+        [0, 740],
+        [0.17, 990],
+      ]) {
+        const oscillator = ctx.createOscillator(),
+          gain = ctx.createGain(),
+          start = ctx.currentTime + delay;
+        oscillator.frequency.value = hz;
+        gain.gain.setValueAtTime(0.001, start);
+        gain.gain.linearRampToValueAtTime(0.18, start + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.32);
+        oscillator.connect(gain).connect(ctx.destination);
+        oscillator.start(start);
+        oscillator.stop(start + 0.33);
+      }
+    } catch {
+      setMuted(true);
+    }
+  }, []);
   useEffect(() => {
-    if (sound) window.addEventListener('pointerdown', enableSound, { once: true });
-    return () => window.removeEventListener('pointerdown', enableSound);
-  }, [sound]);
+    if (!sound) return;
+    const prime = () => enableSound();
+    window.addEventListener('click', prime, true);
+    window.addEventListener('keydown', prime, true);
+    return () => {
+      window.removeEventListener('click', prime, true);
+      window.removeEventListener('keydown', prime, true);
+      void audio.current?.close().catch(() => {});
+      audio.current = null;
+    };
+  }, [sound, enableSound]);
   const refresh = useCallback(async () => {
     const request = ++sequence.current;
     try {
       const b = await call<Box>('inbox', { shop: shop.id });
       if (request !== sequence.current || !Array.isArray(b.rows)) return;
-      if (
-        sound &&
-        prior.current &&
-        b.rows.some((r) => !prior.current!.includes(r.id)) &&
-        audio.current
-      ) {
-        const a = audio.current,
-          o = a.createOscillator(),
-          g = a.createGain();
-        g.gain.value = 0.07;
-        o.frequency.value = 730;
-        o.connect(g).connect(a.destination);
-        o.start();
-        o.stop(a.currentTime + 0.14);
-      }
+      if (sound && prior.current && b.rows.some((r) => !prior.current!.includes(r.id)))
+        enableSound(true);
       prior.current = b.rows.map((r) => r.id);
       setBox(b);
       pick((ids) => ids.filter((id) => b.rows.some((r) => r.id === id && r.linked)));
@@ -168,10 +199,9 @@ export function Counter({
         }
       }
     } catch {
-      if (tab && request === sequence.current)
-        warn('Connect and refresh to see the latest requests.');
+      if (tab && request === sequence.current) warn(tr('offline'));
     }
-  }, [shop.id, sound, tab, offset]);
+  }, [shop.id, sound, tab, offset, tr, enableSound]);
   useEffect(() => {
     void refresh();
     const update = () => {
@@ -214,7 +244,7 @@ export function Counter({
         });
         if (active) image(png);
       })().catch(() => {
-        if (active) warn('QR unavailable. Check your connection and server settings.');
+        if (active) warn(tr('qrError'));
       });
     return () => {
       active = false;
@@ -246,10 +276,11 @@ export function Counter({
         bump((v) => v + 1);
       }
       await refresh();
-      if (['bulk', 'approve'].includes(op) && !(await sync()))
-        warn('Approved. Sync again to update the ledger here.');
+      if (['bulk', 'approve'].includes(op) && !(await sync())) warn(tr('sync'));
     } catch (e) {
-      warn((e as Error).message);
+      warn(
+        tr(['blocked', 'connect'].includes((e as Error).message) ? (e as Error).message : 'retry'),
+      );
       await refresh();
     } finally {
       busy(false);
@@ -268,38 +299,23 @@ export function Counter({
     );
     if (
       confirm(
-        (risk ? 'Credit limit exceeded. ' : '') +
-          'Approve ' +
-          chosen.length +
-          ' requests for ₹' +
-          total(chosen) +
-          '?',
+        (risk ? tr('limit') + '. ' : '') +
+          tr('bulkAsk', { n: chosen.length, amount: total(chosen) }),
       )
     )
-      void act('bulk', { ids: chosen.map((r) => r.id) }, 'Selected requests approved');
+      void act('bulk', { ids: chosen.map((r) => r.id) }, tr('bulkDone'));
   }
+  const directory = useMemo(() => customerIndex(summaries.map((s) => s.customer)), [summaries]);
   function card(r: Row) {
+    const match = !r.linked && tab !== 'History' ? directMatch(directory, r) : undefined;
     const editing = edit === r.id;
-    const matches = editing
-      ? summaries
-          .filter((s) =>
-            (s.customer.name + ' ' + (s.customer.phone || ''))
-              .toLowerCase()
-              .includes(query.toLowerCase()),
-          )
-          .sort(
-            (a, b) =>
-              Number(!!b.customer.phone?.endsWith(r.phone)) -
-              Number(!!a.customer.phone?.endsWith(r.phone)),
-          )
-      : [];
     return (
       <article key={r.id}>
         <div className="cq-line">
-          {tab === 'Pending' && r.linked && (
+          {tab !== 'History' && r.linked && !edit && (
             <input
               type="checkbox"
-              aria-label={'Select ' + r.name}
+              aria-label={tr('select') + ' ' + r.name}
               checked={selected.includes(r.id)}
               onChange={(e) =>
                 pick(e.target.checked ? [...selected, r.id] : selected.filter((x) => x !== r.id))
@@ -315,104 +331,108 @@ export function Counter({
         {r.item && <p>{r.item}</p>}
         {tab === 'History' ? (
           <>
-            <strong>{r.status}</strong> {r.decided_at && stamp(r.decided_at)}
-            {r.approved_amount && r.approved_amount !== r.amount && <p>Requested ₹{r.amount}</p>}
+            <strong>{tr(r.status)}</strong> {r.decided_at && stamp(r.decided_at)}
+            {r.approved_amount && r.approved_amount !== r.amount && (
+              <p>
+                {tr('requested')} ₹{r.amount}
+              </p>
+            )}
             {r.approved_item != null && r.approved_item !== r.item && (
-              <p>Final item · {r.approved_item || 'None'}</p>
+              <p>
+                {tr('final')} · {r.approved_item || tr('none')}
+              </p>
             )}
           </>
         ) : (
           <>
             <p>
-              {r.linked ? 'Linked to ' + r.linked_name : 'New customer or phone · verify in person'}
+              {r.linked
+                ? '✓ ' + r.linked_name
+                : match
+                  ? tr('samePhone') + ' · ' + tr('similar')
+                  : tr('verify')}
             </p>
-            {r.similar && <mark>Similar request within 3 minutes</mark>}
-            {!!over(r.linked, r.amount) && <mark>Above credit limit</mark>}
+            {r.similar && <mark>{tr('duplicate')}</mark>}
+            {match && !editing && (
+              <button
+                type="button"
+                className="cq-main cq-direct"
+                onClick={() => {
+                  if (!over(match.id, r.amount) || confirm(tr('risk')))
+                    void act(
+                      'approve',
+                      { id: r.id, link: match.id },
+                      tr('approved') + ' ₹' + r.amount,
+                    );
+                }}
+              >
+                {tr('linkApprove')} · {match.name} · ₹{r.amount}
+              </button>
+            )}
+            {!!over(r.linked || match?.id, r.amount) && <mark>{tr('limit')}</mark>}
             {editing ? (
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
                   const f = new FormData(e.currentTarget),
                     amount = Number(f.get('amount'));
-                  if (
-                    over(r.linked || link, amount) &&
-                    !confirm('Above credit limit. Approve anyway?')
-                  )
-                    return;
+                  if (over(r.linked || link, amount) && !confirm(tr('risk'))) return;
                   void act(
                     'approve',
                     { id: r.id, amount, item: f.get('item'), link: r.linked ? undefined : link },
-                    'Approved ₹' + amount,
+                    tr('approved') + ' ₹' + amount,
                   );
                 }}
               >
                 {!r.linked && (
-                  <>
-                    <label>
-                      Find customer
-                      <input
-                        type="search"
-                        value={query}
-                        onChange={(e) => {
-                          search(e.target.value);
-                          choose('');
-                        }}
-                      />
-                    </label>
-                    <select
-                      aria-label="Link customer"
-                      required
-                      value={link}
-                      onChange={(e) => choose(e.target.value)}
-                    >
-                      <option value="">Choose customer</option>
-                      <option value="new">Create {r.name}</option>
-                      {matches.map((s) => (
-                        <option key={s.customer.id} value={s.customer.id}>
-                          {s.customer.name} · {s.customer.phone || 'No number'}
-                        </option>
-                      ))}
-                    </select>
-                  </>
+                  <Suspense fallback={<p>{tr('finding')}</p>}>
+                    <CounterPicker
+                      summaries={summaries}
+                      request={r}
+                      query={query}
+                      link={link}
+                      choose={choose}
+                      search={search}
+                    />
+                  </Suspense>
                 )}
-                <label>
-                  Amount ₹
-                  <input
-                    name="amount"
-                    type="number"
-                    min="1"
-                    max={box.maximum}
-                    required
-                    defaultValue={r.amount}
-                  />
-                </label>
-                <label>
-                  Item
-                  <input name="item" maxLength={100} defaultValue={r.item} />
-                </label>
-                <div className="cq-line">
-                  <button className="cq-main">
-                    {r.linked ? 'Save & approve' : 'Link & approve'}
+                <div className="cq-fields">
+                  <label>
+                    {tr('amount')} ₹
+                    <input
+                      name="amount"
+                      type="number"
+                      min="1"
+                      max={box.maximum}
+                      required
+                      defaultValue={r.amount}
+                    />
+                  </label>
+                  <label>
+                    {tr('item')}
+                    <input name="item" maxLength={100} defaultValue={r.item} />
+                  </label>
+                </div>
+                <div className="cq-line cq-confirm">
+                  <button disabled={!r.linked && !link} className="cq-main">
+                    {r.linked ? tr('saveApprove') : tr('linkApprove')}
                   </button>
                   <button type="button" onClick={() => change('')}>
-                    Cancel
+                    {tr('cancel')}
                   </button>
                 </div>
               </form>
             ) : (
-              <div className="cq-line">
+              <div className="cq-line cq-actions">
                 {r.linked && (
                   <button
                     className="cq-main"
                     onClick={() => {
-                      if (
-                        !over(r.linked, r.amount) ||
-                        confirm('Above credit limit. Approve anyway?')
-                      )
+                      if (!over(r.linked, r.amount) || confirm(tr('risk')))
                         void act('approve', { id: r.id }, 'Approved ₹' + r.amount);
                     }}
                   >
-                    Approve
+                    {tr('approve')} ₹{r.amount}
                   </button>
                 )}
                 <button
@@ -423,15 +443,15 @@ export function Counter({
                     pick([]);
                   }}
                 >
-                  {r.linked ? 'Edit' : 'Link or create'}
+                  {r.linked ? tr('edit') : match ? tr('other') + ' / ' + tr('edit') : tr('link')}
                 </button>
                 <button
                   onClick={() => {
-                    if (confirm('Reject ₹' + r.amount + ' from ' + r.name + '?'))
-                      void act('reject', { id: r.id }, 'Rejected');
+                    if (confirm(tr('rejectAsk', { amount: r.amount, name: r.name })))
+                      void act('reject', { id: r.id }, tr('rejected'));
                   }}
                 >
-                  Reject
+                  {tr('reject')}
                 </button>
               </div>
             )}
@@ -440,29 +460,79 @@ export function Counter({
       </article>
     );
   }
+  const bulkBar = !!chosen.length && (
+    <div className="cq-line cq-foot">
+      <button className="cq-main" onClick={bulk}>
+        {tr('bulk')} · ₹{total(chosen)}
+      </button>
+      <button onClick={() => pick([])}>{tr('clear')}</button>
+    </div>
+  );
+  const inline = rush && !tab;
+  useEffect(() => {
+    if (!inline || !ok) return;
+    const timer = setTimeout(() => toast(''), 3500);
+    return () => clearTimeout(timer);
+  }, [inline, ok]);
   return (
-    <div
-      className={rows.length ? 'cq cq-pending' : 'cq'}
-      onPointerDown={() => {
-        if (sound) enableSound();
-      }}
-    >
+    <div className={!rush && rows.length ? 'cq cq-pending' : 'cq'}>
+      {muted && sound && !tab && (
+        <button className="cq-open" onClick={() => enableSound(true)}>
+          {tr('audioIssue')}
+        </button>
+      )}
       {settings && (
         <button className="cq-open" onClick={() => navigate('Settings')}>
           <QrCode />
-          Counter QR <span>{box.enabled ? 'On' : 'Set up'} ›</span>
+          {tr('title')} <span>{box.enabled ? tr('on') : tr('setup')} ›</span>
         </button>
       )}
-      {!!rows.length && (
+      {!rush && !!rows.length && (
         <button className="cq-open cq-main cq-badge" onClick={() => navigate('Pending')}>
-          <Bell /> Pending · {rows.length}
+          <Bell /> {tr('Pending')} · {rows.length}
           <span>₹{total(rows)} ›</span>
         </button>
       )}
-      <dialog ref={modal} onCancel={() => navigate()} aria-label="Counter QR">
+      {inline && !box.blocked && (rows.length > 0 || ok || error) && (
+        <section aria-label={tr('rush')} className="cq-rush">
+          {rows.length > 0 && (
+            <button
+              className="cq-open cq-main"
+              aria-expanded={expanded}
+              onClick={() => expand(!expanded)}
+            >
+              <Bell /> {rows.length} {tr('Pending')} · ₹{total(rows)}{' '}
+              <span>
+                {expanded ? tr('hide') : tr('review')} {expanded ? '−' : '+'}
+              </span>
+            </button>
+          )}
+          {(ok || error) && (
+            <div className="cq-line">
+              <p role="status">{error || ok}</p>
+              <button
+                aria-label={tr('close')}
+                onClick={() => {
+                  toast('');
+                  warn('');
+                }}
+              >
+                <X />
+              </button>
+            </div>
+          )}
+          {expanded && rows.length > 0 && (
+            <fieldset disabled={loading}>
+              <div className="cq-stack">{rows.map(card)}</div>
+              {bulkBar}
+            </fieldset>
+          )}
+        </section>
+      )}
+      <dialog ref={modal} onCancel={() => navigate()} aria-label={tr('title')}>
         <div className="cq-line">
-          <h2>Counter QR</h2>
-          <button aria-label="Close" onClick={() => navigate()}>
+          <h2>{tr('title')}</h2>
+          <button aria-label={tr('close')} onClick={() => navigate()}>
             <X />
           </button>
         </div>
@@ -470,7 +540,7 @@ export function Counter({
           <nav>
             {(['Pending', 'History', 'Settings', 'Devices'] as Tab[]).map((t) => (
               <button aria-pressed={tab === t} key={t} onClick={() => navigate(t)}>
-                {t}
+                {tr(t)}
               </button>
             ))}
           </nav>
@@ -484,13 +554,13 @@ export function Counter({
                   void refresh();
                 }}
               >
-                Refresh
+                {tr('refresh')}
               </button>
             </p>
           )}
           {ok && <p role="status">{ok}</p>}
           {box.blocked ? (
-            <p>Counter QR disabled by admin.</p>
+            <p>{tr('blocked')}</p>
           ) : (
             <>
               {tab === 'Pending' && (
@@ -498,59 +568,54 @@ export function Counter({
                   <p>
                     {rows.length
                       ? rows.length +
-                        ' pending · ₹' +
+                        ' ' +
+                        tr('Pending') +
+                        ' · ₹' +
                         total(rows) +
-                        ' · Oldest ' +
+                        ' · ' +
+                        tr('oldest') +
+                        ' ' +
                         stamp(rows[0].requested_at)
-                      : 'No requests waiting. Share your QR from Settings.'}
+                      : tr('empty')}
                   </p>
                   {box.daily && (
                     <p>
-                      Today · {box.daily.count} approved · ₹{box.daily.total}
+                      {tr('today')} · {box.daily.count} {tr('approved')} · ₹{box.daily.total}
                     </p>
                   )}
                   {rows.map(card)}
-                  {!!chosen.length && (
-                    <div className="cq-line cq-foot">
-                      <button className="cq-main" onClick={bulk}>
-                        Approve selected · ₹{total(chosen)}
-                      </button>
-                      <button onClick={() => pick([])}>Clear</button>
-                    </div>
-                  )}
+                  {bulkBar}
                 </>
               )}
               {tab === 'History' && (
                 <>
-                  {history.length ? (
-                    history.map(card)
-                  ) : (
-                    <p>
-                      No decisions here yet. Approved, rejected and expired requests appear here.
-                    </p>
+                  {history.length ? history.map(card) : <p>{tr('historyEmpty')}</p>}
+                  {offset > 0 && (
+                    <button onClick={() => page(offset - 50)}>{tr('previous')}</button>
                   )}
-                  {offset > 0 && <button onClick={() => page(offset - 50)}>Previous</button>}
-                  {history.length === 50 && <button onClick={() => page(offset + 50)}>Next</button>}
+                  {history.length === 50 && (
+                    <button onClick={() => page(offset + 50)}>{tr('next')}</button>
+                  )}
                 </>
               )}
               {tab === 'Devices' && (
                 <>
-                  {!devices.length && (
-                    <p>Linked phones appear after you approve a new customer or device.</p>
-                  )}
+                  {!devices.length && <p>{tr('devicesEmpty')}</p>}
                   {devices.map((d) => (
                     <article key={d.id}>
                       <strong>
                         {d.name} · {d.phone}
                       </strong>
-                      <p>Last used {stamp(d.last)}</p>
+                      <p>
+                        {tr('last')} {stamp(d.last)}
+                      </p>
                       <button
                         onClick={() => {
-                          if (confirm('Require verification again for ' + d.name + '?'))
-                            void act('revoke', { id: d.id }, 'Device unlinked');
+                          if (confirm(tr('unlinkAsk', { name: d.name })))
+                            void act('revoke', { id: d.id }, tr('unlinked'));
                         }}
                       >
-                        Unlink device
+                        {tr('unlink')}
                       </button>
                     </article>
                   ))}
@@ -566,16 +631,16 @@ export function Counter({
                       void act(
                         'settings',
                         { enabled: f.has('enabled'), maximum: Number(f.get('maximum')) },
-                        'Settings saved',
+                        tr('saved'),
                       );
                     }}
                   >
                     <label>
-                      <input type="checkbox" name="enabled" defaultChecked={box.enabled} /> Accept
-                      requests
+                      <input type="checkbox" name="enabled" defaultChecked={box.enabled} />{' '}
+                      {tr('accept')}
                     </label>
                     <label>
-                      Maximum ₹ per request
+                      {tr('max')}
                       <input
                         type="number"
                         name="maximum"
@@ -585,14 +650,14 @@ export function Counter({
                         required
                       />
                     </label>
-                    <button className="cq-main">Save settings</button>
+                    <button className="cq-main">{tr('save')}</button>
                   </form>
                   <label>
                     <input
                       type="checkbox"
                       checked={sound}
                       onChange={(e) => {
-                        if (e.target.checked) enableSound();
+                        if (e.target.checked) enableSound(true);
                         alerts(e.target.checked);
                         localStorage.setItem(
                           'counterSound' + shop.id,
@@ -600,13 +665,19 @@ export function Counter({
                         );
                       }}
                     />{' '}
-                    Sound on this device
+                    {tr('sound')}
                   </label>
+                  {sound && (
+                    <button type="button" onClick={() => enableSound(true)}>
+                      <Bell />
+                      {tr(muted ? 'audioIssue' : 'test')}
+                    </button>
+                  )}
                   {qr && (
                     <>
                       <article className="cq-poster">
                         <h2>{shop.shopName}</h2>
-                        <img src={qr} alt="Counter QR" />
+                        <img src={qr} alt={tr('title')} />
                         <strong>Scan to request udhaar</strong>
                         <p>ઉધાર માટે સ્કેન કરો</p>
                         <p>उधार के लिए स्कैन करें</p>
@@ -615,20 +686,20 @@ export function Counter({
                       </article>
                       <div className="cq-line">
                         <a href={qr} download="Counter-QR.png">
-                          Download
+                          {tr('download')}
                         </a>
-                        <button onClick={() => window.print()}>Print</button>
+                        <button onClick={() => window.print()}>{tr('print')}</button>
                         <button
                           onClick={() => {
-                            if (confirm('Replace QR? All old copies will stop accepting requests.'))
+                            if (confirm(tr('rotateAsk')))
                               void act(
                                 'rotate',
                                 {},
-                                'QR replaced ' + new Date().toLocaleTimeString(),
+                                tr('replaced') + ' ' + new Date().toLocaleTimeString(),
                               );
                           }}
                         >
-                          Replace QR
+                          {tr('replace')}
                         </button>
                       </div>
                     </>

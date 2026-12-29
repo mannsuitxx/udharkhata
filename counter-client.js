@@ -112,10 +112,20 @@ lang.value =
 function paint() {
   const t = words[lang.value];
   document.documentElement.lang = lang.value;
+  $('#purpose').textContent = {
+    en: 'Request udhaar',
+    gu: 'ઉધાર માટે વિનંતી',
+    hi: 'उधार का अनुरोध',
+  }[lang.value];
   document.querySelectorAll('[data-i]').forEach((el) => (el.textContent = t[el.dataset.i]));
   $('#msg').textContent = t[warning] || '';
   $('#retry').hidden = !retry;
+  showAmount();
   if (result) {
+    $('#status').dataset.state = result.status;
+    $('#symbol').textContent = { pending: '◷', approved: '✓', rejected: '×', expired: '–' }[
+      result.status
+    ];
     $('#value').textContent = '₹' + result.amount;
     $('h2').textContent = t[{ pending: 7, approved: 8, rejected: 9, expired: 10 }[result.status]];
     $('#status p').textContent =
@@ -156,7 +166,20 @@ $('#who button').onclick = () => {
   identity();
   $('#name').focus();
 };
+function showAmount() {
+  const value = amount.value && amount.validity.valid ? ' · ₹' + amount.value : '';
+  $('.primary').textContent = words[lang.value][5] + value;
+}
+$('#phone').oninput = (e) => {
+  const field = e.target;
+  const digits = field.value
+    .normalize('NFKC')
+    .replace(/[૦-૯०-९]/g, (d) => String((d.charCodeAt(0) % 16) - 6))
+    .replace(/[^0-9]/g, '');
+  field.value = digits.replace(/^(?:0091|91|0)(?=\d{10}$)/, '');
+};
 function mark() {
+  showAmount();
   document
     .querySelectorAll('nav button')
     .forEach((b) => b.setAttribute('aria-pressed', String(b.textContent === '₹' + amount.value)));

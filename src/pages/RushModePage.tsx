@@ -1,3 +1,4 @@
+import {customerIndex,findCustomers} from '../utils/customerMatch';
 import { ArrowDownLeft, ArrowUpRight, Mic, Search, UserPlus, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -33,12 +34,14 @@ export function RushModePage({
   const [error, setError] = useState('');
   const search = useRef<HTMLInputElement>(null);
   const selected = summaries.find(s => s.customer.id === customerId);
+  const index=useMemo(()=>customerIndex(summaries.map(s=>s.customer)),[summaries]);
   const matches = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return summaries.filter(({customer:c}) => !q || c.name.toLowerCase().includes(q) || c.phone?.includes(q))
-      .sort((a,b) => (b.lastTransactionDate ?? '').localeCompare(a.lastTransactionDate ?? '') ||
+    const scores=new Map(findCustomers(index,q).map(m=>[m.customer.id,m.score]));
+    return summaries.filter(s=>!q||scores.has(s.customer.id))
+      .sort((a,b) => (scores.get(b.customer.id)??0)-(scores.get(a.customer.id)??0)|| (b.lastTransactionDate ?? '').localeCompare(a.lastTransactionDate ?? '') ||
         b.customer.updatedAt - a.customer.updatedAt);
-  }, [query, summaries]);
+  }, [query, summaries,index]);
 
   useEffect(() => {
     if (newCustomerId && customers.some(c => c.id === newCustomerId)) {
