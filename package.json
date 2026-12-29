@@ -12,19 +12,9 @@
     "test": "vitest run",
     "test:updates": "node check-updates.mjs",
     "test:browser": "node smoke.mjs",
-    "test:schema": "node check-schema.mjs",
-    "apk:debug": "npm run build && node -e \"process.env.CAPACITOR_BUNDLED='1';require('node:child_process').execSync('npx cap sync android',{stdio: 'inherit'})\" && cd android && gradlew.bat assembleDebug",
-    "cap:sync": "npm run build && npx cap sync android",
-    "apk:build": "npm run cap:sync && cd android && gradlew.bat assembleRelease && cd .. && node -e \"require('fs').mkdirSync('public/downloads',{recursive:true}); require('fs').copyFileSync('android/app/build/outputs/apk/release/app-release.apk','public/downloads/udhaar-khata.apk')\""
+    "test:schema": "node check-schema.mjs"
   },
   "dependencies": {
-    "@aparajita/capacitor-biometric-auth": "^11.0.0",
-    "@capacitor-community/speech-recognition": "^9.0.0",
-    "@capacitor/app": "^9.0.2",
-    "@capacitor/browser": "^9.0.2",
-    "@capacitor/core": "^9.2.0",
-    "@capacitor/filesystem": "^9.0.0",
-    "@capacitor/share": "^9.0.3",
     "@supabase/supabase-js": "^2.120.1",
     "dexie": "^4.0.11",
     "dexie-react-hooks": "^1.1.7",
@@ -43,8 +33,6 @@
     "workbox-routing": "^7.4.1"
   },
   "devDependencies": {
-    "@capacitor/android": "^9.2.0",
-    "@capacitor/cli": "^9.2.0",
     "@electric-sql/pglite": "^0.6.4",
     "@tailwindcss/vite": "^4.0.9",
     "@types/pngjs": "^6.0.5",

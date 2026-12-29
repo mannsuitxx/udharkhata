@@ -21,12 +21,9 @@ import { useTranslation } from 'react-i18next';
 import { getSpeechLang } from '../i18n';
 import type { Customer, TransactionType } from '../types/ledger';
 import { formatINR, getTodayDateString } from '../utils/format';
-import { SpeechRecognition } from '@capacitor-community/speech-recognition';
-import type { PluginListenerHandle } from '@capacitor/core';
 import {
   detectBraveBrowser,
   getSpeechRecognitionCtor,
-  isNativeSpeechPlatform,
   isSpeechRecognitionSupported,
   type SpeechRecognitionLike
 } from '../utils/speechSupport';
@@ -70,8 +67,6 @@ export function VoiceEntryModal({
 }: VoiceEntryModalProps) {
   const { t, i18n } = useTranslation();
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
-  const nativeHandlesRef = useRef<PluginListenerHandle[]>([]);
-  const nativeLatestTextRef = useRef('');
   const finalizeTimerRef = useRef<number | null>(null);
   const wasOpenRef = useRef(false);
 
@@ -108,26 +103,8 @@ export function VoiceEntryModal({
     }
   };
 
-  const cleanupNativeListeners = async () => {
-    const handles = nativeHandlesRef.current;
-    nativeHandlesRef.current = [];
-    for (const h of handles) {
-      try {
-        await h.remove();
-      } catch {
-        // Ignore
-      }
-    }
-  };
-
   const stopListening = () => {
     clearFinalizeTimer();
-    if (isNativeSpeechPlatform()) {
-      void SpeechRecognition.stop().catch(() => {});
-      void cleanupNativeListeners();
-      setListening(false);
-      return;
-    }
     try {
       recognitionRef.current?.stop();
     } catch {
@@ -218,79 +195,9 @@ export function VoiceEntryModal({
     onFallbackManual(notice);
   };
 
-  const startNativeListening = async () => {
-    clearFinalizeTimer();
-    setErrorMsg('');
-    setCanRetry(false);
-    setTranscript('');
-    setHasDraft(false);
-    nativeLatestTextRef.current = '';
-
-    try {
-      const avail = await SpeechRecognition.available();
-      if (!avail.available) {
-        setErrorMsg(t('voice.unsupported'));
-        setCanRetry(false);
-        return;
-      }
-
-      const perm = await SpeechRecognition.requestPermissions();
-      if (perm.speechRecognition !== 'granted') {
-        setErrorMsg(t('voice.permissionDenied'));
-        setCanRetry(false);
-        return;
-      }
-
-      await cleanupNativeListeners();
-
-      const partialHandle = await SpeechRecognition.addListener('partialResults', (data) => {
-        const text = data.matches?.[0]?.trim() ?? '';
-        if (text) {
-          nativeLatestTextRef.current = text;
-          setTranscript(text);
-        }
-      });
-
-      const stateHandle = await SpeechRecognition.addListener('listeningState', (data) => {
-        if (data.status === 'stopped') {
-          setListening(false);
-          void cleanupNativeListeners();
-          const finalTxt = nativeLatestTextRef.current.trim();
-          if (finalTxt) {
-            applyTranscriptToDraft(finalTxt);
-          } else {
-            setErrorMsg(t('voice.noSpeech'));
-            setCanRetry(true);
-          }
-        }
-      });
-
-      nativeHandlesRef.current = [partialHandle, stateHandle];
-      setListening(true);
-
-      await SpeechRecognition.start({
-        language: getSpeechLang(i18n.language),
-        maxResults: 1,
-        popup: false,
-        partialResults: true
-      });
-    } catch (err) {
-      console.error('[VoiceEntry] Native SpeechRecognition error:', err);
-      setListening(false);
-      void cleanupNativeListeners();
-      setErrorMsg(t('voice.networkError'));
-      setCanRetry(true);
-    }
-  };
-
   const startListening = () => {
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       switchToTyping(t('voice.offlineMessage'));
-      return;
-    }
-
-    if (isNativeSpeechPlatform()) {
-      void startNativeListening();
       return;
     }
 

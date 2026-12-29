@@ -1,9 +1,6 @@
 import { OperatorCredit } from './components/Branding';
 import { pendingPayee, saveShopPayee } from './db/payees';
 import { formatINR } from './utils/format';
-import { App as CapApp } from '@capacitor/app';
-import { Browser } from '@capacitor/browser';
-import { Capacitor } from '@capacitor/core';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { BookOpen, RotateCcw, X } from 'lucide-react';
 import { Activity, useLayoutEffect, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -130,43 +127,6 @@ export function App() {
     const timer = window.setTimeout(() => setSplashIntroDone(true), 160);
     return () => window.clearTimeout(timer);
   }, [settingsReady]);
-
-  // Handle Capacitor deep-link callback after Google OAuth / Magic Link in Chrome Custom Tabs
-  useEffect(() => {
-    if (!Capacitor.isNativePlatform() || !isSupabaseConfigured || !supabase) return;
-    let active = true;
-    const handlePromise = CapApp.addListener('appUrlOpen', async ({ url }) => {
-      if (!active || !supabase) return;
-      if (!url.startsWith('com.udhaarkhata.app://auth-callback')) return;
-
-      await Browser.close().catch(() => {});
-
-      try {
-        const parsed = new URL(url);
-        const code = parsed.searchParams.get('code');
-        if (code) {
-          await supabase.auth.exchangeCodeForSession(code);
-          return;
-        }
-        const hashParams = new URLSearchParams(parsed.hash.replace(/^#/, ''));
-        const accessToken = hashParams.get('access_token');
-        const refreshToken = hashParams.get('refresh_token');
-        if (accessToken && refreshToken) {
-          await supabase.auth.setSession({
-            access_token: accessToken,
-            refresh_token: refreshToken
-          });
-        }
-      } catch (err) {
-        console.error('[Auth] Failed handling deep link callback:', err);
-      }
-    });
-
-    return () => {
-      active = false;
-      void handlePromise.then((h) => h.remove());
-    };
-  }, []);
 
   // Track online/offline
   useEffect(() => {
@@ -594,7 +554,6 @@ export function App() {
     } else if (settings.pinHash && !pinVerified) {
       screenContent = (
         <PinLockScreen
-          biometric={settings.biometric}
           expectedPinHash={settings.pinHash}
           onUnlock={() => setPinVerified(true)}
         />
@@ -806,7 +765,6 @@ export function App() {
             <div className="tab-page mx-auto max-w-5xl">
               <SettingsPage
                 onPayeeChange={async upiPayee => { await saveShopPayee(shop.id, upiPayee); scheduleSync(); }}
-                onBiometric={async biometric => { await ledgerRepo.updateSettings({ biometric }); }}
                 onQrChange={async (image) => {
                   await ledgerRepo.updateSettings({ upiQr: image ? { shopId: shop.id, image } : undefined });
                 }}
@@ -827,7 +785,7 @@ export function App() {
                   scheduleSync();
                 }}
                 onSavePinHash={async (pinHash) => {
-                  await ledgerRepo.updateSettings({ pinHash, biometric: false });
+                  await ledgerRepo.updateSettings({ pinHash });
                 }}
                 onSaveTtsSettings={async (patch) => {
                   await ledgerRepo.updateSettings(patch);

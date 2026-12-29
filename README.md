@@ -43,9 +43,8 @@ Existing Supabase installations need [the collection plan migration](supabase/mi
 - Open a customer and choose Collect by QR. Save the shop UPI details once and let the first sync finish. The balance is prefilled and can be changed for a partial payment. WhatsApp message opens a text draft with the amount, payee and UPI ID. Share QR sends the image through the system share sheet on supported devices.
 - In Collection plan, leave either field blank to clear it. A credit limit triggers a warning. Summary shows positive balances with promised dates and current outstanding amounts by age. Monthly totals use transaction dates.
 - Use Deleted entries under an active customer to restore an entry. Open Hisaab / PDF to choose dates and review the opening and closing balances. Include a QR for an outstanding balance through the most recent entry. Choose Download PDF to save a copy or Share PDF to open the device’s share menu. If file sharing is unavailable, attach the downloaded PDF manually. Receipts are next to received payments.
-- Try “Ramesh balance” or “today collections” in voice entry. Use a unique full name. Spoken replies follow the voice setting. On Android, enable biometric unlock after setting a PIN. It requires enrolled strong biometrics.
+- Try “Ramesh balance” or “today collections” in voice entry. Use a unique full name. Spoken replies follow the voice setting.
 - Run `npm test`, `npm run test:browser` and `npm run test:schema`. The browser smoke test uses an isolated profile and fake ledger. Install Chromium with `npx playwright install chromium` if Chrome is unavailable at the standard Windows path. The database check uses in-memory PostgreSQL with a simulated Supabase user.
-- On Windows, `npm run apk:debug` builds a local Android test APK with bundled assets even when a hosted URL is configured. Use a separate test device or profile. A locally bundled app has a different WebView origin from the hosted version and does not automatically see its offline records.
 
 ### Website releases
 
@@ -136,28 +135,6 @@ Push your repository to GitHub/GitLab (`.env` is ignored by `.gitignore`; never 
 
 ---
 
-## 6. Android APK (Capacitor + Automatic Updates)
-
-The `android/` project is configured with Capacitor (`com.udhaarkhata.app`), native microphone permissions + Android Speech Recognition (`@capacitor-community/speech-recognition`), Text-to-Speech `<queries>`, and Chrome Custom Tabs Google Sign-In (`@capacitor/browser` + `@capacitor/app`).
-
-### How Automatic Updates Work (Option A: Hosted URL)
-1. Deploy your web app to Vercel, Netlify, or Cloudflare Pages (Section 5 above).
-2. Add your live URL to `.env.local`:
-   ```env
-   CAPACITOR_SERVER_URL=https://your-deployed-app.vercel.app
-   ```
-3. In Supabase Dashboard → **Authentication → URL Configuration → Redirect URLs**, add:
-   ```text
-   com.udhaarkhata.app://auth-callback
-   ```
-   *(This is also declared in `supabase/config.jsonc`; run `npx supabase config push --yes` if managing config via CLI.)*
-4. Build the APK once with that URL set:
-   ```bash
-   npm run apk:build
-   ```
-   The APK is generated at `android/app/build/outputs/apk/debug/app-debug.apk`.
-5. From then on, whenever you update the React app and deploy to your hosted URL, every installed APK loads the latest version automatically on next open (and still works offline via IndexedDB + service worker).
-   *(Note: If `CAPACITOR_SERVER_URL` is left empty, the APK bundles `dist/` directly inside the app so you can test the APK offline right away before deploying.)*
 
 ---
 

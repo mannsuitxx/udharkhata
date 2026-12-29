@@ -1,5 +1,4 @@
 import { PayeeForm } from '../components/Upi';
-import { nativeAndroid, authenticateBiometric } from '../utils/biometric';
 import {
   Clock,
   Cloud,
@@ -42,7 +41,6 @@ import {
 
 interface SettingsPageProps {
   onPayeeChange: (value?: AppSettings['upiPayee']) => Promise<void>;
-  onBiometric: (value: boolean) => Promise<void>;
   onQrChange: (image?: string) => Promise<void>;
   settings: AppSettings;
   shop: ShopProfile;
@@ -65,7 +63,7 @@ interface SettingsPageProps {
 const OVERDUE_PRESETS = [15, 30, 45, 60];
 
 export function SettingsPage({
-  onPayeeChange, onBiometric, onQrChange,
+  onPayeeChange, onQrChange,
   settings,
   shop,
   syncState,
@@ -583,14 +581,6 @@ export function SettingsPage({
           <Lock aria-hidden="true"/>
           <span>{t('settings.security')}<small>{t(settings.pinHash ? 'settings.pinEnabled' : 'settings.pinDisabled')}</small></span>
         </summary>
-      {nativeAndroid && settings.pinHash && <label className="flex min-h-14 items-center justify-between rounded-xl p-4 font-bold" style={{ background: 'var(--bg-card)' }}>
-        {t('tools.bio')}
-        <input type="checkbox" checked={!!settings.biometric} className="size-6" onChange={async e => {
-          const next = e.target.checked;
-          if (next && !(await authenticateBiometric(t('tools.bio')))) return showToast(t('tools.failed'), true);
-          await onBiometric(next);
-        }} />
-      </label>}
       {/* App PIN Lock (local only, never synced) */}
       <section
         className="rounded-2xl p-4 shadow-xs"

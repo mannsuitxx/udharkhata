@@ -1,4 +1,3 @@
-import { Capacitor } from '@capacitor/core';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { AppSettings } from '../types/ledger';
@@ -66,7 +65,6 @@ export function PaymentCode({ payee, fallback, amount, phone }: {
   ].join('\n');
   const digits = phone?.replace(/\D/g, '') ?? '';
   const shareText = digits.length === 10 ? '91'+digits : digits;
-  const android = Capacitor.getPlatform() === 'android';
   const mime = qr?.startsWith('data:image/jpeg') ? 'image/jpeg' : 'image/png';
   const filename = mime === 'image/jpeg' ? 'payment.jpg' : 'payment.png';
   return <>
@@ -79,18 +77,9 @@ export function PaymentCode({ payee, fallback, amount, phone }: {
       {payee && fallback && <button className="min-h-11" onClick={() => setUseStatic(!useStatic)}>
         {t(uri ? 'tools.static' : 'tools.dynamic')}
       </button>}
-      {qr && !android && <a download={filename} className="py-3" href={qr}>{t('tools.download')}</a>}
-      {qr && (android || typeof navigator.share === 'function') && <button onClick={async () => {
+      {qr && <a download={filename} className="py-3" href={qr}>{t('tools.download')}</a>}
+      {qr && typeof navigator.share === 'function' && <button onClick={async () => {
         try {
-          if (android) {
-            const { Filesystem, Directory } = await import('@capacitor/filesystem');
-            const { Share } = await import('@capacitor/share');
-            const { uri: fileUri } = await Filesystem.writeFile({
-              directory: Directory.Cache, path: filename, data: qr.split(',')[1]
-            });
-            await Share.share({ files: [fileUri], text: message });
-            return;
-          }
           const file = new File([await (await fetch(qr)).blob()], filename, { type: mime });
           await navigator.share({ files: [file], text: message });
         } catch (e) {

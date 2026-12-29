@@ -6,8 +6,6 @@ dist
 *.local
 supabase/.temp
 android/local.properties
-android/app/build
-android/.gradle
 android/*.jks
 android/*.keystore
 android/keystore.properties

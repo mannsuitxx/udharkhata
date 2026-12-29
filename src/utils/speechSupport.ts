@@ -1,5 +1,3 @@
-import { Capacitor } from '@capacitor/core';
-
 export interface SpeechRecognitionAlternativeLike {
   transcript: string;
 }
@@ -40,12 +38,8 @@ export function getSpeechRecognitionCtor(): SpeechRecognitionCtor | null {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
 
-export function isNativeSpeechPlatform(): boolean {
-  return Capacitor.isNativePlatform();
-}
-
 export function isSpeechRecognitionSupported(): boolean {
-  return isNativeSpeechPlatform() || getSpeechRecognitionCtor() !== null;
+  return getSpeechRecognitionCtor() !== null;
 }
 
 interface NavigatorWithBrave extends Navigator {

@@ -186,8 +186,7 @@
       "https://udhaarkhata.autocept.dev/",
       "https://udhaarkhata.autocept.dev/**",
       "https://udharkhata-ten.vercel.app/**",
-      "http://localhost:5173",
-      "com.udhaarkhata.app://auth-callback"
+      "http://localhost:5173"
     ],
     // How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
     "jwt_expiry": 3600,

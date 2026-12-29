@@ -1,6 +1,4 @@
 import { LedgerLogo, OperatorCredit } from '../components/Branding';
-import { Browser } from '@capacitor/browser';
-import { Capacitor } from '@capacitor/core';
 import { AlertCircle, CheckCircle2, Mail, MailCheck, ShieldCheck } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -47,24 +45,14 @@ export function AuthPage({ onLanguageChange }: AuthPageProps) {
 
     setLoadingGoogle(true);
     try {
-      const isNative = Capacitor.isNativePlatform();
-      const { data, error: oauthErr } = await supabase.auth.signInWithOAuth({
+      const { error: oauthErr } = await supabase.auth.signInWithOAuth({
         provider: 'google',
-        options: {
-          redirectTo: isNative
-            ? 'com.udhaarkhata.app://auth-callback'
-            : window.location.origin,
-          skipBrowserRedirect: isNative
-        }
+        options: { redirectTo: window.location.origin }
       });
       if (oauthErr) {
         setError(oauthErr.message);
         setLoadingGoogle(false);
         return;
-      }
-      if (isNative && data?.url) {
-        await Browser.open({ url: data.url });
-        setLoadingGoogle(false);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Google sign-in failed');
@@ -89,13 +77,10 @@ export function AuthPage({ onLanguageChange }: AuthPageProps) {
 
     setLoadingEmail(true);
     try {
-      const redirectUrl = Capacitor.isNativePlatform()
-        ? 'com.udhaarkhata.app://auth-callback'
-        : window.location.origin;
       const { error: mailErr } = await supabase.auth.signInWithOtp({
         email: trimmed,
         options: {
-          emailRedirectTo: redirectUrl
+          emailRedirectTo: window.location.origin
         }
       });
       if (mailErr) {

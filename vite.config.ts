@@ -28,7 +28,7 @@ export default defineConfig({
         this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ entry: '/' + entry.fileName }) });
       },
       writeBundle({ dir }) {
-        if (dir) cpSync('public', dir, { recursive: true, filter: path => !/\.apk$/i.test(path) });
+        if (dir) cpSync('public', dir, { recursive: true });
       }
     },
     react(),
