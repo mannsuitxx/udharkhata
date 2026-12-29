@@ -21,6 +21,8 @@ try {
   await db.exec(readFileSync('supabase/migrations/20261228000300_admin_reports.sql', 'utf8'));
   await db.exec(readFileSync('supabase/migrations/20261228000400_removed_shops.sql', 'utf8'));
   await db.exec(readFileSync('supabase/migrations/20261228000500_admin_workflows.sql', 'utf8'));
+  await db.exec('create role service_role');
+  await db.exec(readFileSync('supabase/migrations/20261230000100_counter_qr.sql', 'utf8'));
   await db.exec(`insert into uk_platform.owners values('${admin}');
  grant usage on schema auth to authenticated;
  grant all on all tables in schema public to authenticated;
@@ -42,6 +44,10 @@ try {
   });
   const shop = () => db.exec(`set test.uid='${owner}'`);
   const platform = () => db.exec(`set test.uid='${admin}'`);
+  if(process.argv.includes('--counter')){
+    await (await import('../check-counter.mjs')).testCounter({db,id,owner,admin,rpc});
+  } else await regression();
+  async function regression(){
   await db.exec(
     `reset role;update public.shops set created_at=now()-interval '40 days',updated_at=now()+interval '1 second';set role authenticated`,
   );
@@ -168,12 +174,13 @@ try {
     await db.exec('begin; reset role; update uk_platform.payments set amount=0; set role authenticated');
     await (
       await import('./platform-flow.mjs')
-    ).flow({ rpc, owner, shop, platform, id, access, push, restoreRevenue: () => db.exec('rollback') });
+    ).flow({ rpc, counter: async ({op,args})=>{await (op==='usage'||op==='block'?platform():shop());return (await db.query('select public.counter_owner($1,$2::jsonb) r',[op,JSON.stringify(args)])).rows[0].r}, owner, shop, platform, id, access, push, restoreRevenue: () => db.exec('rollback') });
     await platform();
     assert.equal((await rpc('detail', { id })).customers, 2);
   }
+  }
 } catch (e) {
-  console.error(e.message, e.where);
+  console.error(e.stack, e.where);
   process.exitCode = 1;
 } finally {
   await db.close();

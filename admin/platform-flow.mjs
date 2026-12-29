@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
 // Simulate identity and empty pulls. Customer writes and access checks use local PostgreSQL.
-export async function flow({ rpc, shop, platform, owner, id, access, push, restoreRevenue }) {
+export async function flow({ rpc, counter, shop, platform, owner, id, access, push, restoreRevenue }) {
   const vite = await createServer({ server: { host: '127.0.0.1', port: 5295 }, logLevel: 'error' });
   await vite.listen();
   const chrome = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
@@ -21,6 +21,7 @@ export async function flow({ rpc, shop, platform, owner, id, access, push, resto
     let delayCoupons = false;
     await ctx.exposeFunction('fixtureQuery', (op, args) => {
       const answer = queue.then(async () => {
+        if (op === 'counter_owner') return counter(args);
         if (op === 'sync_upsert_customers_v2') {
           writes++;
           await push(args.p_rows);
@@ -162,6 +163,15 @@ export async function flow({ rpc, shop, platform, owner, id, access, push, resto
       await admin.screenshot({ path: 'dist/shops.png', animations: 'disabled' });
     await admin.locator('.shoprow').click();
     await admin.getByText(/Last app visit/).waitFor();
+    await admin.getByText('0 requests · 0 approved · Allowed').waitFor();
+    await admin.getByLabel('Counter QR reason').fill('Test shop only');
+    admin.once('dialog', dialog => dialog.accept());
+    await click('Block Counter QR');
+    await admin.getByText('0 requests · 0 approved · Blocked').waitFor();
+    admin.once('dialog', dialog => dialog.accept());
+    await click('Allow Counter QR');
+    await admin.getByText('0 requests · 0 approved · Allowed').waitFor();
+    console.log('Admin Counter QR usage, block and re-enable passed');
     if (process.env.SCREENSHOTS)
       await admin.screenshot({ path: 'dist/shop-detail.png', animations: 'disabled' });
     await click('View khata · logged');

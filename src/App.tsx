@@ -1,3 +1,4 @@
+import { Counter } from './Counter';
 import { OperatorCredit } from './components/Branding';
 import { pendingPayee, saveShopPayee } from './db/payees';
 import { formatINR } from './utils/format';
@@ -636,6 +637,7 @@ export function App() {
         />
 
         <main key={shop.id} className="ledger-main min-w-0 flex-1 px-3 pt-2.5 md:px-5 md:pt-4">
+          <Counter key={shop.id} shop={shop} summaries={summaries} sync={runSync} settings={activeTab==='settings'}/>
           {saveToast && (activeTab === 'customers' || activeTab === 'rush') && (
             <div
               role="status"

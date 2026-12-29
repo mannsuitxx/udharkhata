@@ -13,6 +13,7 @@ registerRoute(({request, sameOrigin}) => sameOrigin && request.mode === 'navigat
     const response = await fetch(request, { cache: 'no-store', signal: AbortSignal.timeout(6500) });
     if (response.status < 500) return response;
   } catch { /* Offline or timed out. The precached shell can still open IndexedDB. */ }
+  if (new URL(request.url).pathname === '/counter') return new Response('Offline. Request NOT sent. Reconnect and reload. / ઇન્ટરનેટ નથી. વિનંતી મોકલાઈ નથી. / इंटरनेट नहीं है। अनुरोध नहीं भेजा गया।',{headers:{'Content-Type':'text/plain; charset=utf-8'}});
   return (await matchPrecache('/index.html')) ?? Response.error();
 });
 

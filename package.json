@@ -12,6 +12,7 @@
     "test": "vitest run",
     "test:updates": "node check-updates.mjs",
     "test:browser": "node smoke.mjs",
+    "test:counter": "node admin/platform-db.mjs --counter",
     "test:schema": "node check-schema.mjs"
   },
   "dependencies": {

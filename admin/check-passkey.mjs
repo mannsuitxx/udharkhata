@@ -23,7 +23,10 @@ try {
     },
   });
   const url = server.resolvedUrls.local[0] + 'admin';
+  // Wait for the initial auth check before injecting synthetic storage.
+  const ready = () => page.locator('button:enabled').filter({hasText:'Continue with Google'}).waitFor();
   await page.goto(url);
+  await ready();
   await page.evaluate(async () => {
     const m = await import('/src/adminPasskey.ts');
     await m.adminStorage.setItem('uk-platform', 'fixture one');
@@ -31,6 +34,7 @@ try {
     await m.adminStorage.setItem('uk-platform', 'fixture two');
   });
   await page.reload();
+  await ready();
   assert.equal(
     await page.evaluate(async () => {
       const m = await import('/src/adminPasskey.ts');

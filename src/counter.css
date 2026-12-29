@@ -1,0 +1,164 @@
+.cq dialog {
+  background: var(--bg-app);
+  color: var(--text-main);
+  margin: auto;
+  border: 0;
+  width: min(100%, 510px);
+  max-width: 100%;
+  max-height: 94dvh;
+  overscroll-behavior: contain;
+  padding: 16px;
+  border-radius: 24px;
+}
+.cq dialog::backdrop {
+  background: #051c23a6;
+}
+.cq fieldset {
+  min-width: 0;
+}
+.cq h2 {
+  font-size: 22px;
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+.cq article,
+.cq fieldset > form {
+  background: var(--bg-card);
+  padding: 14px;
+  margin: 12px 0;
+  border: 1px solid #749a942e;
+  border-radius: 18px;
+  overflow-wrap: anywhere;
+}
+.cq p,
+.cq label,
+.cq mark {
+  display: block;
+  margin: 9px 0;
+}
+.cq-line,
+.cq nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.cq nav {
+  flex-wrap: nowrap;
+  overflow: auto;
+  margin: 12px 0;
+}
+.cq button,
+.cq a,
+.cq input:not([type='checkbox']),
+.cq select {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  padding: 9px;
+  border: 1px solid #689a9663;
+  border-radius: 13px;
+  min-height: 46px;
+  font-weight: 650;
+  background: var(--bg-card);
+  color: var(--text-main);
+}
+.cq button:disabled {
+  opacity: 0.6;
+}
+.cq nav button {
+  font-size: 14px;
+  flex: 1;
+  padding: 7px;
+}
+.cq svg {
+  width: 18px;
+}
+.cq .cq-main,
+.cq button[aria-pressed='true'] {
+  background: #07695f;
+  color: white;
+}
+.cq input:not([type='checkbox']),
+.cq select {
+  display: block;
+  width: 100%;
+  margin: 6px 0;
+}
+.cq input[type='checkbox'] {
+  width: 23px;
+  height: 23px;
+  vertical-align: middle;
+  accent-color: #07695f;
+}
+.cq .cq-open {
+  width: 100%;
+  margin: 0 0 12px;
+  padding: 12px 16px;
+  gap: 10px;
+}
+.cq-open span,
+.cq-line b {
+  margin-left: auto;
+}
+.cq-line b {
+  font-size: 21px;
+}
+.cq-foot {
+  position: sticky;
+  bottom: 0;
+  background: var(--bg-app);
+  padding: 8px 0;
+}
+.cq .cq-poster {
+  background: white;
+  color: #103f3c;
+  text-align: center;
+}
+.cq-poster img {
+  width: min(100%, 320px);
+  margin: auto;
+}
+.cq-pending {
+  position: sticky;
+  top: calc(60px + env(safe-area-inset-top));
+  z-index: 20;
+  background: var(--bg-app);
+}
+.cq-pending .cq-badge {
+  box-shadow: 0 3px 10px #00241f20;
+}
+@media print {
+  body:has(.cq dialog[open] .cq-poster) * {
+    visibility: hidden;
+  }
+  body .cq dialog[open],
+  body .cq dialog[open] .cq-poster,
+  body .cq dialog[open] .cq-poster * {
+    visibility: visible;
+  }
+  .cq dialog[open] {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: 100%;
+    height: 100%;
+    max-height: none;
+    overflow: visible;
+    background: white;
+  }
+  .cq dialog::backdrop {
+    background: white;
+  }
+  .cq .cq-poster {
+    position: absolute;
+    inset: 0;
+    border: 0;
+    font-size: 22pt;
+  }
+  .cq-poster img {
+    width: 65%;
+  }
+}

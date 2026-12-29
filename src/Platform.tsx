@@ -1,3 +1,4 @@
+import { CounterAdmin } from './Counter';
 import {
   LayoutDashboard,
   Store,
@@ -769,6 +770,7 @@ function Console() {
                   <button onClick={() => go('activity', { id })}>Shop activity</button>
                 </div>
               </section>
+              <CounterAdmin key={shop.id} shop={shop.id}/>
               <section>
                 <h2>Shop access</h2>
                 <form onSubmit={submit(shop.paused ? 'reactivate' : 'pause', 'detail', { id }, { id })}>

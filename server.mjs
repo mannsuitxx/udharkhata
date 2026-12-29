@@ -1,3 +1,5 @@
+import { counterHandler } from './counter-api.mjs';
+const counter = counterHandler();
 import { createServer } from 'node:http';
 import sirv from 'sirv';
 import { readFileSync } from 'node:fs';
@@ -46,6 +48,7 @@ export const web = createServer((req, res) => {
     }
     return serve(req, res);
   }
+  if (['/counter','/counter.js','/api/counter'].includes(path)) return counter(req,res,path);
   if (req.url?.includes('code=')) {
     res.setHeader(
       'Content-Security-Policy',

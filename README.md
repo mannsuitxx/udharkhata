@@ -145,3 +145,22 @@ Push your repository to GitHub/GitLab (`.env` is ignored by `.gitignore`; never 
 3. Update the `language` check constraint in `supabase/schema.sql` to allow the new language code.
 4. If the language uses a new script, add the matching Noto font to `index.html` and `src/index.css`.
 5. (Optional) Add language-specific keywords and digits to `src/utils/voiceParser.ts`.
+
+## Counter QR
+
+The shop signs in as usual, opens Settings → Counter QR, enables requests and downloads or prints the QR. Customers use the separate /counter page in a browser. The QR secret is carried in the URL fragment. The /api/counter POST handler lives in counter-api.mjs and is served by server.mjs. Use the Node server for this feature. Static hosting and the Vite development server alone do not provide this API.
+
+### Release prerequisites
+
+- After approval, apply supabase/migrations/20261230000100_counter_qr.sql after the existing admin workflow migration.
+- The Node process needs the same VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY as the client plus SUPABASE_SERVICE_ROLE_KEY and COUNTER_KEY as private runtime variables. Never expose these two secrets to Vite or store them in Git. Generate COUNTER_KEY once as 32 cryptographically random bytes encoded as 64 hexadecimal characters. Back it up securely. Losing or changing it invalidates printed QR codes, device credentials and guest status receipts. To replace just one shop's QR use Replace QR.
+- Run npm run build and npm start with the repository files available, including counter.html and counter-client.js. Check that the reverse proxy forwards the actual client IP as the last trusted X-Forwarded-For hop. Do not log request bodies or authorization headers. Verify no CDN caches /counter, /counter.js or /api/counter.
+- npm run test:counter uses PGlite, a loopback HTTP server and Chromium with synthetic shop identities. It does not connect to a hosted database. Run node admin/platform-db.mjs --browser for admin and shop access regression checks.
+
+### Behaviour
+
+The phone number is a claim. Verify the person before linking a new device. Only future requests from a linked device qualify for bulk approval. A shared phone can forget the saved profile using Not you? Owners can unlink a device. Device recognition relies on browser storage and does not establish a person's identity.
+
+The inbox refreshes every eight seconds while enabled and visible. Sound requires browser permission to play audio after interaction. Customers check a private receipt every four seconds while pending. Keep the tab open for updates. Losing storage can lose the receipt. Customer details and status are local to that shop on that browser. Starting another request replaces the last receipt.
+
+The amount is in whole rupees. Limits default to ₹1,000 per request and may be configured up to ₹10,000. Per minute limits are 5 submissions per device and shop, 120 per shop, and 180 per network. Pausing a shop blocks submissions and decisions. Switching off acceptance stops new requests but allows decisions on existing ones. Admin blocking suspends the owner controls too. Replacing a QR keeps submitted requests. Pending requests become ineligible after 24 hours, with expiry displayed on status reads and recorded on inbox access. The ledger uses the request date in India. Daily approval totals use decision time.
