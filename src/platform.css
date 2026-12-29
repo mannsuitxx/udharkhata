@@ -454,15 +454,139 @@
   }
 }
 .platform .passkey {
-  background: white;
-  padding: 12px 14px;
-  border-radius: 14px;
-  margin: 6px 0;
+  margin-left: auto;
+  position: relative;
+  z-index: 4;
 }
 .platform .passkey summary {
   font-size: 14px;
   color: #00695d;
+  padding: 13px 10px;
+  border-radius: 12px;
+  background: #eaf4f1;
+}
+.platform .passkey section {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  width: min(330px, 90vw);
+  box-shadow: 0 8px 30px #13373321;
+  line-height: 1.5;
+}
+.platform .passkey button {
+  display: flex;
+  width: 100%;
+  float: none;
+  margin-top: 10px;
+}
+.platform .revenue.compact {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: 6px;
+  padding: 12px;
+}
+.platform .revenue.compact b {
+  font-size: 20px;
+}
+.platform .revenue.compact button {
+  grid-column: 2;
+  grid-row: 1/3;
 }
 .platform .unlock {
   margin-bottom: 12px;
+}
+.platform nav button {
+  transition:
+    background-color 0.16s ease,
+    color 0.16s ease;
+  touch-action: manipulation;
+}
+.platform nav svg {
+  transition: transform 0.16s ease;
+}
+.platform nav .selected svg {
+  transform: translateY(-1px);
+}
+.platform .reset-filter {
+  margin-left: 12px;
+}
+.platform .screen {
+  animation: portal-enter 0.16s ease-out;
+}
+.platform .progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  overflow: hidden;
+  z-index: 5;
+  pointer-events: none;
+}
+.platform .progress:after {
+  content: '';
+  display: block;
+  height: 100%;
+  width: 40%;
+  background: #008575;
+  animation: portal-loading 1s ease-in-out infinite;
+}
+.platform .screen button:disabled {
+  opacity: 1;
+}
+.platform .screen section:has(.shoprow) {
+  padding: 0;
+}
+.platform .screen .shoprow {
+  padding: 14px;
+  border-radius: 18px;
+}
+.platform .filters input:focus,
+.platform .filters select:focus {
+  border-color: #00766a;
+}
+.platform .passkey section {
+  box-sizing: border-box;
+}
+@keyframes portal-enter {
+  from {
+    opacity: 0.65;
+    transform: translateY(4px);
+  }
+}
+@keyframes portal-loading {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .platform .screen,
+  .platform .progress:after {
+    animation: none;
+  }
+  .platform nav button,
+  .platform nav svg {
+    transition: none;
+  }
+}
+.platform .shop-facts > div {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 6px;
+  padding: 4px 0;
+  font-size: 14px;
+}
+.platform .shop-facts dt {color: #49625e}
+.platform .shop-facts dd {font-weight: 600; font-variant-numeric: tabular-nums}
+.platform .shop-facts.totals {
+  padding: 8px 12px;
+  margin-top: 12px;
+  background: #eff7f4;
+  border-radius: 12px;
 }

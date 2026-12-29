@@ -40,5 +40,33 @@ try {
   await push({...row,updated_at:'2025-02-01',promised_on:null,credit_limit:null});
   assert.deepEqual((await db.query('select credit_limit,promised_on from customers')).rows,[{credit_limit:null,promised_on:null}]);
   console.log('Shop payee migration, owner isolation, legacy import, removal, PostgreSQL schema, migration, plan write, stale update and clear passed');
+  await db.exec('reset role');
+  await db.exec(readFileSync('admin/optional-support.sql','utf8'));
+  const ticket=crypto.randomUUID();
+  await db.exec(`insert into khata_admin.staff values ('staff','staff@example.org',true);
+    insert into khata_admin.cases values ('${ticket}','staff','${shop}',now()+interval '1 hour',false);
+    set role authenticated;`);
+  const read=async op=>(await db.query("select khata_admin.read_case('staff','staff@example.org',$1,$2,0,'Checked') as data",[ticket,op])).rows[0].data;
+  await assert.rejects(read('overview'));
+  await db.exec('reset role; set role khata_support');
+  assert.equal((await read('overview')).Shop,'Sample');
+  assert.equal(await read('customers'),null);
+  assert.equal((await read('note')).Notes[0].body,'Checked');
+  await assert.rejects(db.query('delete from khata_admin.events'));
+  await db.exec('reset role; update khata_admin.cases set ledger=true; set role khata_support');
+  assert.equal((await read('customers'))[0].name,'Test');
+  assert.deepEqual(await read('entries'),[]);
+  await db.exec(`reset role;
+    insert into khata_admin.staff values ('other','other@example.org',true);
+    insert into khata_admin.cases(subject,shop,expires) values
+      ('other','${shop}',now()+interval '1 hour'),('staff','${shop}',now()-interval '1 hour');
+    set role khata_support`);
+  assert.deepEqual((await read('queue')).map(r=>r.ticket),[ticket]);
+  assert.equal((await read('close')).closed,true);
+  assert.deepEqual(await read('queue'),[]);
+  assert.equal(await read('overview'),null);
+  await db.exec('reset role');
+  assert.equal((await db.query('select * from khata_admin.events')).rows.length,9);
+  console.log('Support case permissions, notes, audit and expiration passed');
 } catch(e){ console.error(e.message); process.exitCode=1; }
 finally {await db.close();}

@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Udhaar Khata · Platform admin</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f7f6;color:#142f31;font:15px/1.45 system-ui}header{background:#064e4c;color:white;padding:18px max(16px,calc(50% - 490px));font-weight:750;font-size:18px}header span{float:right;font-size:12px;background:#fff2;padding:5px 10px;border-radius:10px}i{font-style:normal;background:#ffb42e;color:#123637;border-radius:9px;padding:4px 9px;margin-right:8px}
+main{max-width:1020px;margin:auto;padding:22px 16px}h1{font-size:26px;letter-spacing:-.7px;margin:0}h2{font-size:18px;margin:0}p,small,footer{color:#526b6d}p{margin:5px 0 16px}small{display:block;font-size:13px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:18px 0}article,section,details{border:1px solid #dce6e3;background:white;border-radius:16px;padding:16px}article{padding:12px}article b{font-size:25px;display:block}article:first-child{background:#096d63;color:white}article:first-child small{color:#e2fffa}
+label{cursor:pointer;font-weight:650}main>input{position:absolute;opacity:0}main>label{display:inline-block;padding:11px 1.5%;border-bottom:3px solid transparent;font-size:14px}main>input:checked+label{color:#00645a;border-color:#00826f}main>input:focus-visible+label{outline:2px solid teal}
+section{display:none;margin-top:12px}#shops:checked~.shops,#plans:checked~.plans,#coupons:checked~.coupons,#log:checked~.log{display:block}
+button,input,select{font:inherit;color:inherit;min-height:44px;background:white;border:1px solid #c7d8d4;border-radius:10px;padding:9px;max-width:100%}button{cursor:pointer;background:#00695e;color:white;font-weight:650;border:none;padding:10px 14px}
+.row,summary,form{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.row,summary{justify-content:space-between}form{margin:15px 0}form label{flex:1 1 125px;font-size:13px}form input,form select{display:block;width:100%;margin-top:5px}details{padding:14px 0;border:0;border-top:1px solid #e1eae8;border-radius:0}summary{cursor:pointer;list-style:none}summary:after{content:'›';color:#537771;font-size:21px}details[open]>summary:after{content:'⌄'}summary strong{flex:1;min-width:120px}em{font-style:normal;background:#def5ea;color:#116043;border-radius:20px;padding:4px 9px;font-size:12px;font-weight:650}.off{color:#963e22;background:#ffede3}.line{padding:14px 0;border-top:1px solid #e1eae8;overflow-wrap:anywhere}footer{font-size:13px;margin:18px 0}output{display:block;color:#00695e;margin-top:10px}#search{flex:1;min-width:110px;width:45%}[hidden]{display:none!important}
+</style>
+<header><span>Demo</span><i>₹</i> Udhaar Khata</header>
+<main>
+<h1>Platform admin</h1><p>Manage shops, access and plans.</p>
+<div class="stats"><article><small>All shops</small><b>4</b></article><article><small>Active</small><b id="active">3</b></article><article><small>Paused</small><b id="paused">1</b></article></div>
+<input type="radio" id="shops" name="tab" checked><label for="shops">Shops</label>
+<input type="radio" id="plans" name="tab"><label for="plans">Plans</label>
+<input type="radio" id="coupons" name="tab"><label for="coupons">Coupons</label>
+<input type="radio" id="log" name="tab"><label for="log">Activity</label>
+<output role="status"></output>
+<section class="shops">
+<div class="row"><h2>All shops</h2><small>Sample accounts</small></div>
+<div class="row tools" hidden style="margin:14px 0"><input id="search" type="search" placeholder="Shop or owner" aria-label="Search shops"><select id="filter" aria-label="Access"><option>All</option><option>Active</option><option>Paused</option></select></div>
+<div id="list">
+<details><summary><strong>Sunrise Tea Stall<small>Asha Patel · Free</small></strong><em>Active</em></summary>Shop UK-101 · 42 customers</details>
+<details><summary><strong>Mehta Grocery<small>Ravi Mehta · Plus</small></strong><em>Active</em></summary>Shop UK-102 · 83 customers</details>
+<details><summary><strong>Om Dairy<small>Nisha Shah · Free</small></strong><em class="off">Paused</em></summary>Shop UK-103 · 12 customers</details>
+<details><summary><strong>City Hardware<small>Dev Rao · Plus</small></strong><em>Active</em></summary>Shop UK-104 · 64 customers</details>
+</div></section>
+<section class="plans"><h2>Monthly plans</h2><p>Illustrative prices. Billing is off.</p><div id="prices">Free · ₹0<br>Plus · ₹199 per month</div></section>
+<section class="coupons"><h2>Coupons</h2><p>Discounts apply to one monthly invoice.</p>
+<form hidden id="create"><label>Coupon code<input name="code" required pattern="[A-Za-z0-9]{3,20}" placeholder="WELCOME"></label><label>Discount %<input name="discount" required type="number" min="1" max="100"></label><label>Uses allowed<input name="limit" required type="number" min="1" max="10000"></label><label>Valid through<input name="end" type="date" required></label><button>Create coupon</button></form>
+<div id="codes">WELCOME20 · 20% off</div></section>
+<section class="log"><h2>Recent activity</h2><div id="history"><p>Changes you make in this demo appear here.</p></div></section>
+<footer>Sample data only. Reload to reset. No payments are collected.<br>Developed and operated by autocept.dev</footer>
+<noscript>Open in a browser to try changes. This preview is read-only.</noscript>
+</main>
+<script>
+const $=s=>document.querySelector(s)
+const shops=[...document.querySelectorAll('details')].map((d,i)=>{
+ const [owner,plan]=d.querySelector('small').textContent.split(' · ')
+ return {name:d.querySelector('strong').firstChild.data,owner,plan,info:d.lastChild.data,paused:i===2}
+})
+const plans=new Map([['Free',0],['Plus',199]])
+const codes=[{code:'WELCOME20',discount:20,limit:50,end:'2099-12-31',enabled:true,used:new Set()}]
+const money=n=>n.toLocaleString('en-IN',{style:'currency',currency:'INR'})
+const today=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Kolkata'})
+function el(parent,tag,text='',cls=''){
+ const node=document.createElement(tag)
+ node.textContent=text;node.className=cls;parent.append(node);return node
+}
+function record(message){
+
+ $('output').textContent=message
+ $('#history p')?.remove()
+ $('#history').prepend(el($('#history'),'div',new Date().toLocaleTimeString()+' · '+message,'line'))
+ render()
+}
+function available(c){return c.enabled&&c.used.size<c.limit&&c.end>=today()}
+function render(){
+ const count=shops.filter(s=>s.paused).length
+ $('#active').textContent=shops.length-count
+ $('#paused').textContent=count
+ const list=$('#list')
+ list.replaceChildren()
+ for(const s of shops){
+ const state=s.paused?'Paused':'Active'
+ if(![state,'All'].includes($('#filter').value)||!(s.name+' '+s.owner+' '+s.info).toLowerCase().includes($('#search').value.trim().toLowerCase()))continue
+ const d=el(list,'details'), summary=el(d,'summary')
+ el(el(summary,'strong',s.name),'small',s.owner+' · '+s.plan)
+ el(summary,'em',state,s.paused?'off':'')
+ el(d,'p',s.info)
+ const form=el(d,'form')
+ const select=el(el(form,'label','Subscription plan'),'select')
+ for(const [name,price] of plans)select.add(new Option(name+' · '+money(price),name,false,s.plan===name))
+ el(form,'button','Save plan')
+ form.onsubmit=e=>{e.preventDefault();if(select.value!==s.plan){s.plan=select.value;record(s.name+' moved to '+s.plan)}}
+ if(s.invoice)el(d,'p','Sample invoice · '+s.invoice)
+ if(!s.invoice&&!s.paused&&plans.get(s.plan)>0){
+ const coupon=el(d,'form'), choice=el(el(coupon,'label','One invoice discount'),'select')
+ for(const c of codes)if(available(c)&&!c.used.has(s))choice.add(new Option(c.code+' · '+c.discount+'%',c.code))
+ if(!choice.length)coupon.remove()
+ else {
+ const apply=el(coupon,'button')
+ const selected=()=>codes.find(c=>c.code===choice.value)
+ choice.onchange=()=>apply.textContent='Apply · '+money(plans.get(s.plan)*(100-selected().discount)/100)
+ choice.onchange()
+ coupon.onsubmit=e=>{e.preventDefault();const c=selected();if(!available(c)||c.used.has(s))return render();c.used.add(s);s.invoice=c.code+' applied · '+apply.textContent.split(' · ')[1];record(s.name+' · '+s.invoice)}
+ }
+ }
+ const access=el(d,'form')
+ const reason=el(el(access,'label','Reason for access change'),'input')
+ reason.required=true;reason.maxLength=120
+ el(access,'button',s.paused?'Restore access':'Pause access',s.paused?'':'off')
+ access.onsubmit=e=>{e.preventDefault();if(reason.value.trim()){s.paused=!s.paused;record(s.name+(s.paused?' paused':' restored')+' · '+reason.value.trim())}}
+ }
+ if(!list.childElementCount)el(list,'p','No matching shops')
+ $('#prices').replaceChildren()
+ for(const [name,price] of plans){
+ const line=el($('#prices'),'div','','line')
+ el(line,'strong',name+' · '+money(price))
+ el(line,'small',shops.filter(s=>s.plan===name).length+' shops')
+ if(name==='Free')continue
+ const f=el(line,'form'), input=el(el(f,'label','Monthly price in INR'),'input')
+ Object.assign(input,{type:'number',min:'1',max:'100000',required:true,value:price})
+ el(f,'button','Update price')
+ f.onsubmit=e=>{e.preventDefault();plans.set(name,Number(input.value));record(name+' price updated to '+money(Number(input.value)))}
+ }
+ $('#codes').replaceChildren()
+ for(const c of codes){
+ const line=el($('#codes'),'div','','row line')
+ el(el(line,'strong',c.code+' · '+c.discount+'% off'),'small',c.used.size+' / '+c.limit+' used · '+c.end)
+ el(line,'button',c.enabled?'Disable':'Enable').onclick=()=>{c.enabled=!c.enabled;record(c.code+(c.enabled?' enabled':' disabled'))}
+ }
+}
+$('#create').hidden=$('.tools').hidden=false
+$('#create').elements.end.min=today()
+$('#create').onsubmit=e=>{
+ e.preventDefault()
+ const data=Object.fromEntries(new FormData(e.target))
+ data.code=data.code.toUpperCase()
+ if(codes.some(c=>c.code===data.code))return $('output').textContent='This code already exists.'
+ codes.unshift({...data,enabled:true,used:new Set()});e.target.reset();record(data.code+' created')
+}
+$('#search').oninput=$('#filter').onchange=render
+render()
+</script></html>

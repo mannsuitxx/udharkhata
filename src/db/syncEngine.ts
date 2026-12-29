@@ -108,20 +108,27 @@ export async function fetchRemoteShopForOwner(ownerId: string): Promise<ShopProf
 
 export async function syncWithCloud(shopId: string): Promise<SyncResult> {
   if (inFlightSync) return inFlightSync;
+  if (!isSupabaseConfigured || !supabase || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+    return { status: 'offline' };
+  }
 
   inFlightSync = (async (): Promise<SyncResult> => {
-    if (!isSupabaseConfigured || !supabase) {
-      return { status: 'offline' };
-    }
-    if (typeof navigator !== 'undefined' && !navigator.onLine) {
-      return { status: 'offline' };
-    }
-
     try {
+      if (!supabase) return { status: 'offline' };
       const settings = await ledgerRepo.getSettings();
 
       // 1. PUSH pending shop profile
       const localShop = await db.shops.get(shopId);
+      // A queued write can wake up before React handles the online event.
+      const { data: access, error } = await supabase.rpc('uk_access').abortSignal(AbortSignal.timeout(10000));
+      if (error || !localShop || access?.owner !== localShop.ownerId || typeof access.allowed !== 'boolean') {
+        throw new Error('Unable to check shop access');
+      }
+      if (!access.allowed) {
+        localStorage.setItem('uk-paused-' + localShop.ownerId, '1');
+        window.dispatchEvent(new CustomEvent('uk-paused', { detail: localShop.ownerId }));
+        return { status: 'error', errorMessage: 'Shop paused' };
+      }
       if (localShop && localShop.syncStatus === 'pending') {
         const { error: shopErr } = await supabase.rpc('sync_upsert_shop', {
           p_id: localShop.id,
